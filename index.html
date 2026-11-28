@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>AI 控制台</title>
+<link id="faviconLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9IjY0IiBmaWxsPSIjMWE1NmRiIi8+PHBhdGggZD0iTTE1MCAxNTBoMjEydjQ0SDE1MHpNMTUwIDIzNGgyMTJ2NDRIMTUwek0xNTAgMzE4aDE0MHY0NEgxNTB6IiBmaWxsPSIjZmZmIi8+PC9zdmc+" />
 <style>
 :root{--blue:#1a56db;--blue-d:#1646b8;--black:#111827;--white:#fff;--line:#e5e7eb;--muted:#6b7280;--bg:#f5f6f8;--red:#dc2626}
 *{box-sizing:border-box}
@@ -13,9 +14,10 @@ body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;backgrou
 .auth-tabs{position:relative;display:flex;border-bottom:1px solid var(--line);margin-bottom:22px}
 .auth-tabs>div:not(.auth-slider){flex:1;text-align:center;padding:10px;cursor:pointer;color:var(--muted);transition:color .25s ease}
 .auth-tabs>div:not(.auth-slider).active{color:var(--blue);font-weight:700}
-.auth-slider{position:absolute;bottom:-1px;left:0;width:50%;height:2px;padding:0;box-sizing:border-box;background:var(--blue);transition:transform .28s ease}
+.auth-slider{position:absolute;bottom:-1px;left:0;width:33.333%;height:2px;padding:0;box-sizing:border-box;background:var(--blue);transition:transform .28s ease}
 .auth-slider.sms{transform:translateX(0)}
 .auth-slider.pwd{transform:translateX(100%)}
+.auth-slider.admin{transform:translateX(200%)}
 .auth-form{display:none}
 .auth-form.active{display:block;animation:fade .25s ease}
 .code-row{display:flex;gap:10px;align-items:stretch}
@@ -74,6 +76,19 @@ textarea:focus{border-color:var(--blue)}
 .search{display:flex;gap:10px;margin-bottom:14px}
 .search input{flex:1}
 .tip{font-size:12px;color:var(--muted);line-height:1.6;margin:12px 0 0}
+.switch{position:relative;display:inline-block;width:44px;height:24px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.switch .track{position:absolute;inset:0;background:#c9ced6;border-radius:24px;transition:background .2s;cursor:pointer}
+.switch .track:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:transform .2s}
+.switch input:checked+.track{background:var(--blue)}
+.switch input:checked+.track:before{transform:translateX(20px)}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
+.set-row:last-child{border-bottom:0}
+.set-row .label{font-size:14px;font-weight:600}
+.set-row .desc{font-size:12px;color:var(--muted);margin-top:3px}
+.set-group{margin-bottom:22px}
+.set-group h3{font-size:13px;color:var(--blue);margin:0 0 6px;text-transform:uppercase;letter-spacing:.5px}
+.favicon-preview{width:40px;height:40px;border:1px solid var(--line);object-fit:contain;flex:none;background:var(--bg)}
 </style>
 </head>
 <body>
@@ -83,6 +98,7 @@ textarea:focus{border-color:var(--blue)}
   <div class="auth-tabs">
     <div id="tabSms" class="active" onclick="switchAuth('sms')">短信验证码</div>
     <div id="tabPwd" onclick="switchAuth('pwd')">用户名密码</div>
+    <div id="tabAdmin" onclick="switchAuth('admin')">管理员</div>
     <div id="authSlider" class="auth-slider sms"></div>
   </div>
 
@@ -129,7 +145,16 @@ textarea:focus{border-color:var(--blue)}
     <button id="loginBtn" class="block" onclick="doLogin()">登录</button>
   </div>
 
+  <div id="formAdmin" class="auth-form">
+    <div class="field"><label>管理员账号</label><input id="adminUser" autocomplete="username" value="Admin" /></div>
+    <div class="field"><label>密码</label><input id="adminPass" type="password" autocomplete="current-password" /></div>
+    <button id="adminLoginBtn" class="block" onclick="doAdminLogin()">进入管理后台</button>
+  </div>
+
   <div id="authMsg" class="msg"></div>
+  <div id="githubEntry" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--line);text-align:center">
+    <button class="ghost small" onclick="doGithubBind()">使用 GitHub 认证登录</button>
+  </div>
 </div>
 
 <div id="appPage" class="app">
@@ -166,6 +191,94 @@ textarea:focus{border-color:var(--blue)}
 
 </div>
 
+<div id="adminPage" class="app">
+  <div class="topbar">
+    <h1>管理后台</h1>
+    <div class="right">
+      <span class="user" id="adminWho"></span>
+      <button class="ghost small" onclick="adminLogout()">退出管理</button>
+    </div>
+  </div>
+  <div class="tabs">
+    <div id="atabConfig" class="active" onclick="switchAdmin('config')">站点配置</div>
+    <div id="atabAccounts" onclick="switchAdmin('accounts')">子账号</div>
+    <div id="atabLogs" onclick="switchAdmin('logs')">审计与登录</div>
+  </div>
+
+  <div id="apanelConfig" class="panel active">
+    <div class="set-group">
+      <h3>网站外观</h3>
+      <div class="set-row">
+        <div>
+          <div class="label">网站图标</div>
+          <div class="desc">浏览器标签页显示的图标，填图片地址或 SVG 的 data URI，留空用默认图标</div>
+        </div>
+        <img id="favPreview" class="favicon-preview" alt="图标" />
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="field"><input id="setFavicon" placeholder="https://... 或 data:image/svg+xml;base64,..." /></div>
+        <button class="ghost small" onclick="applyFaviconPreview()">预览</button>
+      </div>
+    </div>
+
+    <div class="set-group">
+      <h3>登录与认证</h3>
+      <div class="set-row">
+        <div>
+          <div class="label">GitHub 认证</div>
+          <div class="desc">开启后登录页显示 GitHub 认证入口（走官方接口）</div>
+        </div>
+        <label class="switch"><input id="setGithub" type="checkbox" /><span class="track"></span></label>
+      </div>
+    </div>
+
+    <div class="set-group">
+      <h3>功能开关</h3>
+      <div class="set-row">
+        <div>
+          <div class="label">智能体</div>
+          <div class="desc">关闭后普通用户看不到「智能体」功能</div>
+        </div>
+        <label class="switch"><input id="setAgent" type="checkbox" /><span class="track"></span></label>
+      </div>
+      <div class="set-row">
+        <div>
+          <div class="label">设备管理</div>
+          <div class="desc">关闭后普通用户看不到「设备管理」功能</div>
+        </div>
+        <label class="switch"><input id="setDevice" type="checkbox" /><span class="track"></span></label>
+      </div>
+    </div>
+
+    <div class="row" style="margin:0">
+      <button id="btnSaveCfg" onclick="saveAdminConfig()">保存配置</button>
+      <button class="ghost" onclick="loadAdminConfig()">重新加载</button>
+      <span id="cfgStatus" class="desc" style="align-self:center"></span>
+    </div>
+
+    <div class="set-group" style="margin-top:28px;border-top:1px solid var(--line);padding-top:20px">
+      <h3>修改我的密码</h3>
+      <div class="row">
+        <div class="field"><input id="myNewPass" type="password" placeholder="新密码(至少 6 位)" /></div>
+        <button class="ghost" onclick="changeMyPassword()">修改密码</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="apanelAccounts" class="panel">
+    <h2>子管理员账号 <button id="btnAddSub" class="small btn-new" onclick="openAddSub()">+ 添加子账号</button></h2>
+    <div id="subList"><div class="loading">加载中...</div></div>
+    <p class="tip">权限：<b>管理员</b>可查看日志、配置普通项；<b>所有者</b>拥有全部权限（含管理子账号、改站点配置）。只读账号仅查看日志。</p>
+  </div>
+
+  <div id="apanelLogs" class="panel">
+    <h2>操作审计日志</h2>
+    <div id="auditList"><div class="loading">加载中...</div></div>
+    <h2 style="margin-top:26px">登录记录</h2>
+    <div id="attemptList"><div class="loading">加载中...</div></div>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <div id="mask" class="mask" onclick="if(event.target===this)closeModal()">
@@ -181,7 +294,9 @@ textarea:focus{border-color:var(--blue)}
 
 <script>
 var API_BASE = '/api';
+var ADMIN_BASE = '/admin';
 var TOKEN_KEY = 'ai_console_token';
+var ADMIN_TOKEN_KEY = 'ai_console_admin_token';
 var $ = function(id){ return document.getElementById(id); };
 var captchaId = '';
 
@@ -206,6 +321,36 @@ function api(path, method, body, skipAuth){
     });
 }
 
+function getAdminToken(){ return localStorage.getItem(ADMIN_TOKEN_KEY) || ''; }
+function adminApi(path, method, body, skipAuth){
+  var headers={'Content-Type':'application/json'};
+  if(!skipAuth && getAdminToken()) headers['Authorization']='Bearer '+getAdminToken();
+  var opt={method:method||'GET',headers:headers};
+  if(body!==undefined && body!==null) opt.body=JSON.stringify(body);
+  return fetch(ADMIN_BASE+path,opt).then(function(r){return r.json().catch(function(){return {success:false,message:'HTTP '+r.status};});});
+}
+
+var SITE_CONFIG = { favicon:'', githubAuth:true, features:{agent:true,device:true} };
+var DEFAULT_FAVICON = $('faviconLink') ? $('faviconLink').href : '';
+function applyFavicon(url){
+  var link=$('faviconLink');
+  if(!link) return;
+  link.href = url || DEFAULT_FAVICON;
+}
+function applySiteConfig(cfg){
+  SITE_CONFIG = cfg || SITE_CONFIG;
+  applyFavicon(SITE_CONFIG.favicon);
+  var gh=$('githubEntry'); if(gh) gh.style.display = SITE_CONFIG.githubAuth ? '' : 'none';
+  var f=SITE_CONFIG.features||{};
+  var ta=$('tabAgent'), td=$('tabDevice');
+  if(ta) ta.style.display = f.agent!==false ? '' : 'none';
+  if(td) td.style.display = f.device!==false ? '' : 'none';
+}
+function loadSiteConfig(){
+  adminApi('/config','GET',null,true).then(function(res){
+    if(res.success && res.config) applySiteConfig(res.config);
+  }).catch(function(){});
+}
 function loadCaptcha(){
   fetch(API_BASE+'/auth/captcha?format=json',{cache:'no-store'}).then(function(r){return r.json();})
     .then(function(res){
@@ -224,11 +369,13 @@ function switchAuth(mode){
   authMode=mode;
   $('tabSms').classList.toggle('active',mode==='sms');
   $('tabPwd').classList.toggle('active',mode==='pwd');
+  $('tabAdmin').classList.toggle('active',mode==='admin');
   $('authSlider').className='auth-slider '+mode;
   $('formSms').classList.toggle('active',mode==='sms');
   $('formPwd').classList.toggle('active',mode==='pwd');
+  $('formAdmin').classList.toggle('active',mode==='admin');
   $('authMsg').textContent='';
-  loadCaptcha();
+  if(mode!=='admin') loadCaptcha();
 }
 function onCcChange(){ $('authMsg').textContent=''; }
 function fullPhone(){
@@ -301,9 +448,195 @@ function doLogout(){
   localStorage.removeItem(TOKEN_KEY); showAuth();
 }
 
+function doAdminLogin(){
+  var u=$('adminUser').value.trim(), p=$('adminPass').value;
+  if(!u||!p){ $('authMsg').textContent='请填写账号和密码'; return; }
+  $('adminLoginBtn').disabled=true; $('authMsg').textContent='登录中...';
+  adminApi('/login','POST',{user:u,password:p},true).then(function(res){
+    if(!res.success) throw new Error(res.message||'登录失败');
+    localStorage.setItem(ADMIN_TOKEN_KEY, res.token);
+    $('adminPass').value=''; $('authMsg').textContent='';
+    showAdmin();
+  }).catch(function(e){ $('authMsg').textContent=e.message; $('adminLoginBtn').disabled=false; });
+}
+function adminLogout(){
+  localStorage.removeItem(ADMIN_TOKEN_KEY); showAuth();
+}
+var ADMIN_ROLE='owner';
+function showAdmin(){
+  $('authPage').style.display='none'; $('appPage').style.display='none'; $('adminPage').style.display='block';
+  adminApi('/me').then(function(res){
+    if(res.success && res.user){
+      ADMIN_ROLE=res.user.role;
+      $('adminWho').textContent=res.user.username+' · '+(res.user.role==='owner'?'所有者':res.user.role==='admin'?'管理员':'只读');
+      var isOwner = ADMIN_ROLE==='owner';
+      $('btnSaveCfg').style.display = isOwner ? '' : 'none';
+      $('btnAddSub').style.display = isOwner ? '' : 'none';
+      $('atabAccounts').style.display = isOwner ? '' : 'none';
+    }
+  }).catch(function(){});
+  switchAdmin('config');
+}
+function switchAdmin(name){
+  ['config','accounts','logs'].forEach(function(n){
+    $('apanel'+cap(n)).classList.toggle('active',n===name);
+    $('atab'+cap(n)).classList.toggle('active',n===name);
+  });
+  if(name==='config') loadAdminConfig();
+  if(name==='accounts') loadSubAdmins();
+  if(name==='logs'){ loadAudit(); loadAttempts(); }
+}
+function applyFaviconPreview(){
+  applyFavicon($('setFavicon').value.trim());
+}
+function loadAdminConfig(){
+  $('cfgStatus').textContent='加载中...';
+  adminApi('/config').then(function(res){
+    if(!res.success) throw new Error(res.message||'加载失败');
+    var c=res.config||{};
+    $('setFavicon').value=c.favicon||'';
+    $('setGithub').checked=!!c.githubAuth;
+    var f=c.features||{};
+    $('setAgent').checked=f.agent!==false;
+    $('setDevice').checked=f.device!==false;
+    $('favPreview').src=c.favicon||DEFAULT_FAVICON;
+    $('cfgStatus').textContent=res.persisted?'已保存到数据库(D1)':'当前为内存保存(绑定 D1 后可永久保存)';
+  }).catch(function(e){ $('cfgStatus').textContent=e.message; });
+}
+function saveAdminConfig(){
+  var cfg={
+    favicon:$('setFavicon').value.trim(),
+    githubAuth:$('setGithub').checked,
+    features:{agent:$('setAgent').checked,device:$('setDevice').checked}
+  };
+  $('cfgStatus').textContent='保存中...';
+  adminApi('/config','POST',{config:cfg}).then(function(res){
+    if(!res.success){
+      if(/过期|unauthor/i.test(res.message||'')){ localStorage.removeItem(ADMIN_TOKEN_KEY); showAuth(); return; }
+      throw new Error(res.message||'保存失败');
+    }
+    applySiteConfig(res.config||cfg);
+    $('cfgStatus').textContent=res.persisted?'已保存到数据库(D1)':'已保存(内存,绑定 D1 后可永久保存)';
+    toast('配置已保存');
+  }).catch(function(e){ $('cfgStatus').textContent=e.message; });
+}
+function doGithubBind(){
+  api('/github/bind').then(function(data){
+    var url=data&&(data.authUrl||data.url||data.auth_url);
+    if(!url) throw new Error('未获取到授权地址');
+    location.href=url;
+  }).catch(function(e){ $('authMsg').textContent=e.message; });
+}
+
+function changeMyPassword(){
+  var p=$('myNewPass').value;
+  if(p.length<6){ toast('新密码至少 6 位'); return; }
+  adminApi('/password','POST',{password:p}).then(function(res){
+    if(!res.success) throw new Error(res.message||'修改失败');
+    $('myNewPass').value=''; toast('密码已修改');
+  }).catch(function(e){ toast(e.message); });
+}
+var SUB_ADMINS=[];
+function loadSubAdmins(){
+  var canManage = ADMIN_ROLE==='owner';
+  var list=$('subList');
+  list.innerHTML='<div class="loading">加载中...</div>';
+  adminApi('/admins').then(function(res){
+    if(!res.success) throw new Error(res.message||'加载失败');
+    var arr=res.list||[];
+    SUB_ADMINS=arr;
+    if(!arr.length){ list.innerHTML='<div class="empty">暂无子账号</div>'; return; }
+    var h='<table><thead><tr><th>账号</th><th>角色</th><th>状态</th><th>操作</th></tr></thead><tbody>';
+    arr.forEach(function(a,i){
+      var role=a.role==='owner'?'所有者':a.role==='admin'?'管理员':'只读';
+      h+='<tr><td>'+esc(a.username)+'</td><td>'+role+'</td>'
+        +'<td>'+(a.disabled?'<span class="tag">已禁用</span>':'<span class="tag">正常</span>')+'</td>'
+        +'<td><div class="act">';
+      if(canManage && a.role!=='owner'){
+        h+='<button class="small ghost" onclick="openEditSub('+i+')">编辑</button>';
+        h+='<button class="small danger" onclick="delSub('+i+')">删除</button>';
+      } else { h+='<span class="desc">-</span>'; }
+      h+='</div></td></tr>';
+    });
+    list.innerHTML=h+'</tbody></table>';
+  }).catch(function(e){ list.innerHTML='<div class="empty">'+esc(e.message)+'</div>'; });
+}
+function openAddSub(){
+  openModal('添加子账号',
+    '<div class="field"><label>账号</label><input id="subUser" /></div>'
+    +'<div class="field"><label>密码(至少 6 位)</label><input id="subPass" type="password" /></div>'
+    +'<div class="field"><label>角色</label><select id="subRole"><option value="viewer">只读(仅看日志)</option><option value="admin">管理员</option></select></div>',
+    '添加', function(){
+      var u=$('subUser').value.trim(), p=$('subPass').value, r=$('subRole').value;
+      if(!u||p.length<6){ toast('账号必填,密码至少 6 位'); return; }
+      adminApi('/admins','POST',{username:u,password:p,role:r}).then(function(res){
+        if(!res.success) throw new Error(res.message||'添加失败');
+        closeModal(); toast('已添加'); loadSubAdmins();
+      }).catch(function(e){ toast(e.message); });
+    });
+}
+function openEditSub(i){
+  var a=SUB_ADMINS[i]; if(!a) return;
+  var role=a.role, disabled=a.disabled;
+  openModal('编辑子账号 '+a.username,
+    '<div class="field"><label>角色</label><select id="subRole">'
+      +'<option value="viewer"'+(role==='viewer'?' selected':'')+'>只读(仅看日志)</option>'
+      +'<option value="admin"'+(role==='admin'?' selected':'')+'>管理员</option></select></div>'
+    +'<div class="field"><label>状态</label><select id="subDisabled">'
+      +'<option value="0"'+(disabled?'':' selected')+'>正常</option>'
+      +'<option value="1"'+(disabled?' selected':'')+'>禁用</option></select></div>'
+    +'<div class="field"><label>重置密码(留空不改)</label><input id="subPass" type="password" /></div>',
+    '保存', function(){
+      var body={role:$('subRole').value, disabled:$('subDisabled').value==='1'};
+      if($('subPass').value) body.password=$('subPass').value;
+      adminApi('/admins/'+encodeURIComponent(a.id),'POST',body).then(function(res){
+        if(!res.success) throw new Error(res.message||'保存失败');
+        closeModal(); toast('已保存'); loadSubAdmins();
+      }).catch(function(e){ toast(e.message); });
+    });
+}
+function delSub(i){
+  var a=SUB_ADMINS[i]; if(!a) return;
+  if(!confirm('确定删除子账号 '+a.username+'?')) return;
+  adminApi('/admins/'+encodeURIComponent(a.id),'DELETE').then(function(res){
+    if(!res.success) throw new Error(res.message||'删除失败');
+    toast('已删除'); loadSubAdmins();
+  }).catch(function(e){ toast(e.message); });
+}
+function loadAudit(){
+  var box=$('auditList'); box.innerHTML='<div class="loading">加载中...</div>';
+  adminApi('/audit').then(function(res){
+    if(!res.success) throw new Error(res.message||'加载失败');
+    var arr=res.list||[];
+    if(!arr.length){ box.innerHTML='<div class="empty">暂无记录</div>'; return; }
+    var h='<table><thead><tr><th>时间</th><th>操作者</th><th>动作</th><th>详情</th></tr></thead><tbody>';
+    arr.forEach(function(x){
+      h+='<tr><td class="mono">'+esc(fmtTime(x.created_at))+'</td><td>'+esc(x.admin)+'</td><td>'+esc(x.action)+'</td><td>'+esc(x.detail)+'</td></tr>';
+    });
+    box.innerHTML=h+'</tbody></table>';
+  }).catch(function(e){ box.innerHTML='<div class="empty">'+esc(e.message)+'</div>'; });
+}
+function loadAttempts(){
+  var box=$('attemptList'); box.innerHTML='<div class="loading">加载中...</div>';
+  adminApi('/attempts').then(function(res){
+    if(!res.success) throw new Error(res.message||'加载失败');
+    var arr=res.list||[];
+    if(!arr.length){ box.innerHTML='<div class="empty">暂无记录</div>'; return; }
+    var h='<table><thead><tr><th>时间</th><th>账号</th><th>结果</th><th>IP</th></tr></thead><tbody>';
+    arr.forEach(function(x){
+      h+='<tr><td class="mono">'+esc(fmtTime(x.created_at))+'</td><td>'+esc(x.username)+'</td><td>'+(x.ok?'<span class="tag">成功</span>':'<span class="tag">失败</span>')+'</td><td class="mono">'+esc(x.ip||'-')+'</td></tr>';
+    });
+    box.innerHTML=h+'</tbody></table>';
+  }).catch(function(e){ box.innerHTML='<div class="empty">'+esc(e.message)+'</div>'; });
+}
+function fmtTime(ms){
+  if(!ms) return '-';
+  try{ var d=new Date(ms); return d.toLocaleString('zh-CN',{hour12:false}); }catch(e){ return String(ms); }
+}
+
 function showAuth(){
-  $('appPage').style.display='none'; $('authPage').style.display='block';
-  $('loginBtn').disabled=false; $('smsLoginBtn').disabled=false;
+  $('appPage').style.display='none'; $('adminPage').style.display='none'; $('authPage').style.display='block';
+  $('loginBtn').disabled=false; $('smsLoginBtn').disabled=false; $('adminLoginBtn').disabled=false;
   $('sendBtn').disabled=false; $('sendBtn').textContent='发送验证码'; smsCountdown=0;
   switchAuth('sms');
 }
@@ -533,7 +866,20 @@ function unbindDev(aid,deviceId){
     .catch(function(e){ toast(e.message); });
 }
 
-if(getToken()){ showApp(); } else { switchAuth('sms'); showAuth(); }
+(function init(){
+  loadSiteConfig();
+  try{
+    var code=new URLSearchParams(location.search).get('code');
+    if(code){
+      api('/github/callback?code='+encodeURIComponent(code)).then(function(){
+        history.replaceState({},'',location.pathname); toast('GitHub 认证成功');
+      }).catch(function(e){ toast(e.message); });
+    }
+  }catch(e){}
+  if(getAdminToken()){ showAdmin(); }
+  else if(getToken()){ showApp(); }
+  else { switchAuth('sms'); showAuth(); }
+})();
 </script>
 </body>
 </html>
