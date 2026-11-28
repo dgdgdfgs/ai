@@ -89,6 +89,18 @@ textarea:focus{border-color:var(--blue)}
 .set-group{margin-bottom:22px}
 .set-group h3{font-size:13px;color:var(--blue);margin:0 0 6px;text-transform:uppercase;letter-spacing:.5px}
 .favicon-preview{width:40px;height:40px;border:1px solid var(--line);object-fit:contain;flex:none;background:var(--bg)}
+.metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.metric-card{border:1px solid var(--line);padding:16px}
+.metric-card .num{font-size:26px;font-weight:700;color:var(--blue)}
+.metric-card .lab{font-size:12px;color:var(--muted);margin-top:6px}
+.trend-row{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:12px}
+.trend-row .d{width:88px;color:var(--muted);flex:none}
+.trend-row .bar{height:14px;background:var(--blue);min-width:2px}
+.trend-row .c{color:var(--muted)}
+.lv{display:inline-block;padding:2px 8px;font-size:12px;border:1px solid var(--line)}
+.lv-critical{color:var(--red);border-color:var(--red)}
+.lv-warning{color:#b45309;border-color:#b45309}
+.lv-info{color:var(--blue);border-color:var(--blue)}
 </style>
 </head>
 <body>
@@ -202,6 +214,10 @@ textarea:focus{border-color:var(--blue)}
   <div class="tabs">
     <div id="atabConfig" class="active" onclick="switchAdmin('config')">站点配置</div>
     <div id="atabAccounts" onclick="switchAdmin('accounts')">子账号</div>
+    <div id="atabNodes" onclick="switchAdmin('nodes')">节点管理</div>
+    <div id="atabMonitor" onclick="switchAdmin('monitor')">监控看板</div>
+    <div id="atabAlerts" onclick="switchAdmin('alerts')">告警中心</div>
+    <div id="atabSettings" onclick="switchAdmin('settings')">系统设置</div>
     <div id="atabLogs" onclick="switchAdmin('logs')">审计与登录</div>
   </div>
 
@@ -211,13 +227,13 @@ textarea:focus{border-color:var(--blue)}
       <div class="set-row">
         <div>
           <div class="label">网站图标</div>
-          <div class="desc">浏览器标签页显示的图标，填图片地址或 SVG 的 data URI，留空用默认图标</div>
+          <div class="desc">本地选择图片上传，自动保存到后端，浏览器标签页显示。支持 PNG / JPG / SVG，建议方形，不超过 1MB</div>
         </div>
         <img id="favPreview" class="favicon-preview" alt="图标" />
       </div>
       <div class="row" style="margin-top:10px">
-        <div class="field"><input id="setFavicon" placeholder="https://... 或 data:image/svg+xml;base64,..." /></div>
-        <button class="ghost small" onclick="applyFaviconPreview()">预览</button>
+        <input id="favFile" type="file" accept="image/png,image/jpeg,image/svg+xml,image/x-icon" onchange="onFavFile(event)" style="flex:1" />
+        <button class="ghost small" onclick="clearFavicon()">恢复默认</button>
       </div>
     </div>
 
@@ -269,6 +285,42 @@ textarea:focus{border-color:var(--blue)}
     <h2>子管理员账号 <button id="btnAddSub" class="small btn-new" onclick="openAddSub()">+ 添加子账号</button></h2>
     <div id="subList"><div class="loading">加载中...</div></div>
     <p class="tip">权限：<b>管理员</b>可查看日志、配置普通项；<b>所有者</b>拥有全部权限（含管理子账号、改站点配置）。只读账号仅查看日志。</p>
+  </div>
+
+  <div id="apanelNodes" class="panel">
+    <h2>机器人节点 <button id="btnAddNode" class="small btn-new" onclick="openAddNode()">+ 添加节点</button></h2>
+    <p class="tip">登记各个运行节点（如 ESP32 服务端、边缘设备等）。状态可标记在线/离线，供监控看板统计。</p>
+    <div id="nodeList"><div class="loading">加载中...</div></div>
+  </div>
+
+  <div id="apanelMonitor" class="panel">
+    <h2>监控看板 <button class="ghost small btn-new" onclick="loadMetrics()">刷新</button></h2>
+    <div id="metricCards" class="metric-grid"><div class="loading">加载中...</div></div>
+    <h2 style="margin-top:26px">近 7 天登录趋势</h2>
+    <div id="metricTrend" class="loading">加载中...</div>
+    <p class="tip" id="monitorTip"></p>
+  </div>
+
+  <div id="apanelAlerts" class="panel">
+    <h2>告警中心 <button id="btnAddAlert" class="small btn-new" onclick="openAddAlert()">+ 新增告警</button></h2>
+    <p class="tip">记录待处理告警，可标记已解决。所有操作写入审计日志。</p>
+    <div id="alertList"><div class="loading">加载中...</div></div>
+  </div>
+
+  <div id="apanelSettings" class="panel">
+    <h2>系统基础设置</h2>
+    <div class="set-group">
+      <div class="set-row"><div><div class="label">站点名称</div><div class="desc">浏览器标题与页面顶部显示的名称</div></div><input id="sysSiteName" style="max-width:260px" /></div>
+      <div class="set-row"><div><div class="label">页脚文字</div><div class="desc">显示在普通用户登录后的页面底部，留空不显示</div></div><input id="sysFooter" style="max-width:260px" /></div>
+      <div class="set-row"><div><div class="label">会话时长(小时)</div><div class="desc">管理员登录态有效时长，1-720</div></div><input id="sysSession" type="number" min="1" max="720" style="max-width:120px" /></div>
+      <div class="set-row"><div><div class="label">监控刷新间隔(秒)</div><div class="desc">监控看板自动刷新间隔，10-3600</div></div><input id="sysMonitor" type="number" min="10" max="3600" style="max-width:120px" /></div>
+    </div>
+    <div class="row" style="margin:0">
+      <button id="btnSaveSettings" onclick="saveSettings()">保存设置</button>
+      <button class="ghost" onclick="loadSettings()">重新加载</button>
+      <span id="settingsStatus" class="desc" style="align-self:center"></span>
+    </div>
+    <p class="tip">说明：会话时长修改后，管理员需重新登录才生效（当前实现为签发时固定 12 小时，后续可接入动态时长）。</p>
   </div>
 
   <div id="apanelLogs" class="panel">
@@ -350,6 +402,24 @@ function loadSiteConfig(){
   adminApi('/config','GET',null,true).then(function(res){
     if(res.success && res.config) applySiteConfig(res.config);
   }).catch(function(){});
+  adminApi('/settings','GET',null,true).then(function(res){
+    if(res.success && res.settings) applySettings(res.settings);
+  }).catch(function(){});
+}
+function applySettings(s){
+  if(s.siteName){
+    document.title=s.siteName;
+    var ht=document.querySelector('#authPage h2'); if(ht) ht.textContent=s.siteName;
+    var at=document.querySelector('#adminPage .topbar h1'); if(at) at.textContent=s.siteName;
+    var ut=document.querySelector('#appPage .topbar h1'); if(ut) ut.textContent=s.siteName;
+  }
+  var old=document.getElementById('siteFooter'); if(old) old.remove();
+  if(s.footer){
+    var f=document.createElement('div'); f.id='siteFooter';
+    f.style.cssText='text-align:center;color:var(--muted);font-size:12px;padding:20px;margin-top:20px;border-top:1px solid var(--line)';
+    f.textContent=s.footer;
+    var app=document.getElementById('appPage'); if(app) app.appendChild(f);
+  }
 }
 function loadCaptcha(){
   fetch(API_BASE+'/auth/captcha?format=json',{cache:'no-store'}).then(function(r){return r.json();})
@@ -472,40 +542,65 @@ function showAdmin(){
       var isOwner = ADMIN_ROLE==='owner';
       $('btnSaveCfg').style.display = isOwner ? '' : 'none';
       $('btnAddSub').style.display = isOwner ? '' : 'none';
+      $('btnAddNode').style.display = isOwner ? '' : 'none';
+      $('btnAddAlert').style.display = isOwner ? '' : 'none';
+      $('btnSaveSettings').style.display = isOwner ? '' : 'none';
       $('atabAccounts').style.display = isOwner ? '' : 'none';
     }
   }).catch(function(){});
   switchAdmin('config');
 }
 function switchAdmin(name){
-  ['config','accounts','logs'].forEach(function(n){
+  ['config','accounts','nodes','monitor','alerts','settings','logs'].forEach(function(n){
     $('apanel'+cap(n)).classList.toggle('active',n===name);
     $('atab'+cap(n)).classList.toggle('active',n===name);
   });
   if(name==='config') loadAdminConfig();
   if(name==='accounts') loadSubAdmins();
+  if(name==='nodes') loadNodes();
+  if(name==='monitor') loadMetrics();
+  if(name==='alerts') loadAlerts();
+  if(name==='settings') loadSettings();
   if(name==='logs'){ loadAudit(); loadAttempts(); }
 }
-function applyFaviconPreview(){
-  applyFavicon($('setFavicon').value.trim());
+var FAVICON_DATA='';
+function onFavFile(ev){
+  var f=ev.target.files&&ev.target.files[0];
+  if(!f) return;
+  if(f.size>1024*1024){ toast('图片不能超过 1MB'); ev.target.value=''; return; }
+  var r=new FileReader();
+  r.onload=function(){
+    FAVICON_DATA=String(r.result||'');
+    $('favPreview').src=FAVICON_DATA;
+    applyFavicon(FAVICON_DATA);
+    toast('图标已选择,点「保存配置」生效');
+  };
+  r.readAsDataURL(f);
+}
+function clearFavicon(){
+  FAVICON_DATA='';
+  $('favFile').value='';
+  $('favPreview').src=DEFAULT_FAVICON;
+  applyFavicon('');
+  toast('已恢复默认图标,点「保存配置」生效');
 }
 function loadAdminConfig(){
   $('cfgStatus').textContent='加载中...';
   adminApi('/config').then(function(res){
     if(!res.success) throw new Error(res.message||'加载失败');
     var c=res.config||{};
-    $('setFavicon').value=c.favicon||'';
+    FAVICON_DATA=c.favicon||'';
     $('setGithub').checked=!!c.githubAuth;
     var f=c.features||{};
     $('setAgent').checked=f.agent!==false;
     $('setDevice').checked=f.device!==false;
-    $('favPreview').src=c.favicon||DEFAULT_FAVICON;
+    $('favPreview').src=FAVICON_DATA||DEFAULT_FAVICON;
     $('cfgStatus').textContent=res.persisted?'已保存到数据库(D1)':'当前为内存保存(绑定 D1 后可永久保存)';
   }).catch(function(e){ $('cfgStatus').textContent=e.message; });
 }
 function saveAdminConfig(){
   var cfg={
-    favicon:$('setFavicon').value.trim(),
+    favicon:FAVICON_DATA,
     githubAuth:$('setGithub').checked,
     features:{agent:$('setAgent').checked,device:$('setDevice').checked}
   };
@@ -632,6 +727,163 @@ function loadAttempts(){
 function fmtTime(ms){
   if(!ms) return '-';
   try{ var d=new Date(ms); return d.toLocaleString('zh-CN',{hour12:false}); }catch(e){ return String(ms); }
+}
+
+var NODES=[];
+function loadNodes(){
+  var box=$('nodeList'); box.innerHTML='<div class="loading">加载中...</div>';
+  adminApi('/nodes').then(function(res){
+    if(!res.success) throw new Error(res.message||'加载失败');
+    var arr=res.list||[]; NODES=arr;
+    if(!arr.length){ box.innerHTML='<div class="empty">暂无节点,点右上角添加</div>'; return; }
+    var h='<table><thead><tr><th>名称</th><th>地址</th><th>类型</th><th>状态</th><th>最后在线</th><th>备注</th><th>操作</th></tr></thead><tbody>';
+    arr.forEach(function(n,i){
+      h+='<tr><td>'+esc(n.name)+'</td><td class="mono">'+esc(n.host||'-')+'</td><td>'+esc(n.type||'-')+'</td>'
+        +'<td>'+(n.status==='online'?'<span class="tag">在线</span>':'<span class="tag">离线</span>')+'</td>'
+        +'<td class="mono">'+esc(n.last_seen?fmtTime(n.last_seen):'-')+'</td><td>'+esc(n.remark||'-')+'</td>'
+        +'<td><div class="act">';
+      if(ADMIN_ROLE==='owner'){
+        h+='<button class="small ghost" onclick="openEditNode('+i+')">编辑</button>';
+        h+='<button class="small danger" onclick="delNode('+i+')">删除</button>';
+      } else { h+='<span class="desc">-</span>'; }
+      h+='</div></td></tr>';
+    });
+    box.innerHTML=h+'</tbody></table>';
+  }).catch(function(e){ box.innerHTML='<div class="empty">'+esc(e.message)+'</div>'; });
+}
+function openAddNode(){
+  openModal('添加节点',
+    '<div class="field"><label>节点名称</label><input id="ndName" placeholder="如:边缘节点A" /></div>'
+    +'<div class="row"><div class="field"><label>地址</label><input id="ndHost" placeholder="IP 或域名" /></div>'
+    +'<div class="field"><label>类型</label><input id="ndType" value="edge" /></div></div>'
+    +'<div class="field"><label>状态</label><select id="ndStatus"><option value="online">在线</option><option value="offline">离线</option></select></div>'
+    +'<div class="field"><label>备注</label><input id="ndRemark" /></div>',
+    '添加', function(){
+      var body={name:$('ndName').value.trim(),host:$('ndHost').value.trim(),type:$('ndType').value.trim()||'edge',status:$('ndStatus').value,remark:$('ndRemark').value.trim()};
+      if(!body.name){ toast('请输入节点名称'); return; }
+      adminApi('/nodes','POST',body).then(function(res){
+        if(!res.success) throw new Error(res.message||'添加失败');
+        closeModal(); toast('已添加'); loadNodes();
+      }).catch(function(e){ toast(e.message); });
+    });
+}
+function openEditNode(i){
+  var n=NODES[i]; if(!n) return;
+  openModal('编辑节点 '+n.name,
+    '<div class="field"><label>节点名称</label><input id="ndName" value="'+esc(n.name)+'" /></div>'
+    +'<div class="row"><div class="field"><label>地址</label><input id="ndHost" value="'+esc(n.host||'')+'" /></div>'
+    +'<div class="field"><label>类型</label><input id="ndType" value="'+esc(n.type||'')+'" /></div></div>'
+    +'<div class="field"><label>状态</label><select id="ndStatus"><option value="online"'+(n.status==='online'?' selected':'')+'>在线</option><option value="offline"'+(n.status!=='online'?' selected':'')+'>离线</option></select></div>'
+    +'<div class="field"><label>备注</label><input id="ndRemark" value="'+esc(n.remark||'')+'" /></div>',
+    '保存', function(){
+      var body={name:$('ndName').value.trim(),host:$('ndHost').value.trim(),type:$('ndType').value.trim(),status:$('ndStatus').value,remark:$('ndRemark').value.trim()};
+      adminApi('/nodes/'+encodeURIComponent(n.id),'POST',body).then(function(res){
+        if(!res.success) throw new Error(res.message||'保存失败');
+        closeModal(); toast('已保存'); loadNodes();
+      }).catch(function(e){ toast(e.message); });
+    });
+}
+function delNode(i){
+  var n=NODES[i]; if(!n) return;
+  if(!confirm('确定删除节点 '+n.name+'?')) return;
+  adminApi('/nodes/'+encodeURIComponent(n.id),'DELETE').then(function(res){
+    if(!res.success) throw new Error(res.message||'删除失败');
+    toast('已删除'); loadNodes();
+  }).catch(function(e){ toast(e.message); });
+}
+
+var METRIC_TIMER=null;
+function loadMetrics(){
+  adminApi('/metrics').then(function(res){
+    if(!res.success) throw new Error(res.message||'加载失败');
+    var m=res.metrics||{};
+    var cards=[['登录总数',m.totalLogins],['今日登录',m.todayLogins],['成功',m.successLogins],['失败',m.failLogins],['审计事件',m.totalAudit],['节点数',m.nodeCount],['在线节点',m.onlineNodes],['待处理告警',m.activeAlerts]];
+    $('metricCards').innerHTML=cards.map(function(c){ return '<div class="metric-card"><div class="num">'+esc(c[1])+'</div><div class="lab">'+esc(c[0])+'</div></div>'; }).join('');
+    var tr=(m.trend||[]);
+    var max=Math.max.apply(null,tr.map(function(x){return x.count;}).concat([1]));
+    $('metricTrend').innerHTML=tr.map(function(x){
+      return '<div class="trend-row"><span class="d">'+esc(x.date)+'</span><span class="bar" style="width:'+Math.round(x.count/max*260)+'px"></span><span class="c">'+esc(x.count)+'</span></div>';
+    }).join('')||'<div class="empty">暂无数据</div>';
+    $('monitorTip').textContent='数据来源:登录记录、审计日志、节点状态、告警。每 60 秒可手动刷新。';
+  }).catch(function(e){ $('metricCards').innerHTML='<div class="empty">'+esc(e.message)+'</div>'; });
+}
+
+var ALERTS=[];
+function loadAlerts(){
+  var box=$('alertList'); box.innerHTML='<div class="loading">加载中...</div>';
+  adminApi('/alerts').then(function(res){
+    if(!res.success) throw new Error(res.message||'加载失败');
+    var arr=res.list||[]; ALERTS=arr;
+    if(!arr.length){ box.innerHTML='<div class="empty">暂无告警</div>'; return; }
+    var h='<table><thead><tr><th>级别</th><th>标题</th><th>内容</th><th>状态</th><th>时间</th><th>操作</th></tr></thead><tbody>';
+    arr.forEach(function(a,i){
+      var lv=a.level==='critical'?'严重':a.level==='warning'?'警告':'提示';
+      h+='<tr><td><span class="lv lv-'+esc(a.level)+'">'+lv+'</span></td><td>'+esc(a.title)+'</td><td>'+esc(a.content||'-')+'</td>'
+        +'<td>'+(a.status==='active'?'<span class="tag">待处理</span>':'<span class="tag">已解决</span>')+'</td>'
+        +'<td class="mono">'+esc(fmtTime(a.created_at))+'</td><td><div class="act">';
+      if(ADMIN_ROLE==='owner'){
+        h+=(a.status==='active'?'<button class="small ghost" onclick="resolveAlert('+i+')">解决</button>':'');
+        h+='<button class="small danger" onclick="delAlert('+i+')">删除</button>';
+      } else { h+='<span class="desc">-</span>'; }
+      h+='</div></td></tr>';
+    });
+    box.innerHTML=h+'</tbody></table>';
+  }).catch(function(e){ box.innerHTML='<div class="empty">'+esc(e.message)+'</div>'; });
+}
+function openAddAlert(){
+  openModal('新增告警',
+    '<div class="field"><label>标题</label><input id="alTitle" placeholder="如:节点离线" /></div>'
+    +'<div class="field"><label>级别</label><select id="alLevel"><option value="info">提示</option><option value="warning">警告</option><option value="critical">严重</option></select></div>'
+    +'<div class="field"><label>内容</label><textarea id="alContent"></textarea></div>',
+    '添加', function(){
+      var body={title:$('alTitle').value.trim(),level:$('alLevel').value,content:$('alContent').value.trim()};
+      if(!body.title){ toast('请输入标题'); return; }
+      adminApi('/alerts','POST',body).then(function(res){
+        if(!res.success) throw new Error(res.message||'添加失败');
+        closeModal(); toast('已添加'); loadAlerts();
+      }).catch(function(e){ toast(e.message); });
+    });
+}
+function resolveAlert(i){
+  var a=ALERTS[i]; if(!a) return;
+  adminApi('/alerts/'+encodeURIComponent(a.id),'POST',{status:'resolved'}).then(function(res){
+    if(!res.success) throw new Error(res.message||'操作失败');
+    toast('已标记解决'); loadAlerts();
+  }).catch(function(e){ toast(e.message); });
+}
+function delAlert(i){
+  var a=ALERTS[i]; if(!a) return;
+  if(!confirm('确定删除告警 '+a.title+'?')) return;
+  adminApi('/alerts/'+encodeURIComponent(a.id),'DELETE').then(function(res){
+    if(!res.success) throw new Error(res.message||'删除失败');
+    toast('已删除'); loadAlerts();
+  }).catch(function(e){ toast(e.message); });
+}
+
+function loadSettings(){
+  $('settingsStatus').textContent='加载中...';
+  adminApi('/settings').then(function(res){
+    if(!res.success) throw new Error(res.message||'加载失败');
+    var s=res.settings||{};
+    $('sysSiteName').value=s.siteName||'';
+    $('sysFooter').value=s.footer||'';
+    $('sysSession').value=s.sessionHours||12;
+    $('sysMonitor').value=s.monitorInterval||60;
+    $('settingsStatus').textContent=res.persisted?'已保存到数据库(D1)':'当前为内存保存(绑定 D1 后可永久保存)';
+  }).catch(function(e){ $('settingsStatus').textContent=e.message; });
+}
+function saveSettings(){
+  var body={settings:{siteName:$('sysSiteName').value.trim(),footer:$('sysFooter').value.trim(),sessionHours:Number($('sysSession').value),monitorInterval:Number($('sysMonitor').value)}};
+  $('settingsStatus').textContent='保存中...';
+  adminApi('/settings','POST',body).then(function(res){
+    if(!res.success){
+      if(/过期|unauthor/i.test(res.message||'')){ localStorage.removeItem(ADMIN_TOKEN_KEY); showAuth(); return; }
+      throw new Error(res.message||'保存失败');
+    }
+    $('settingsStatus').textContent=res.persisted?'已保存到数据库(D1)':'已保存(内存,绑定 D1 后可永久保存)';
+    applySettings(res.settings||body.settings);
+    toast('设置已保存');
+  }).catch(function(e){ $('settingsStatus').textContent=e.message; });
 }
 
 function showAuth(){
