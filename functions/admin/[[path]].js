@@ -4,8 +4,9 @@ const DEFAULT_PASS = 'Aa125815';
 const SESSION_MS = 12 * 3600 * 1000;
 
 const DEFAULT_CONFIG = { favicon: '', githubAuth: true, features: { agent: true, device: true } };
+const DEFAULT_SETTINGS = { siteName: 'AI 控制台', footer: '', sessionHours: 12, monitorInterval: 60 };
 
-let mem = { admins: null, attempts: [], audit: [], config: null, initialized: false };
+let mem = { admins: null, attempts: [], audit: [], config: null, nodes: [], alerts: [], settings: null, initialized: false };
 
 function json(obj, status) {
   return new Response(JSON.stringify(obj), {
@@ -59,6 +60,8 @@ async function initDB(env) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS attempts (id TEXT PRIMARY KEY, username TEXT, ok INTEGER, ip TEXT, created_at INTEGER)').run();
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS audit (id TEXT PRIMARY KEY, admin TEXT, action TEXT, detail TEXT, created_at INTEGER)').run();
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT)').run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS nodes (id TEXT PRIMARY KEY, name TEXT, host TEXT, type TEXT, status TEXT, remark TEXT, last_seen INTEGER, created_at INTEGER)').run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS alerts (id TEXT PRIMARY KEY, level TEXT, title TEXT, content TEXT, status TEXT, created_at INTEGER)').run();
   const row = await env.DB.prepare('SELECT id FROM admins WHERE username=?').bind(DEFAULT_USER).first();
   if (!row) {
     const h = await hashRandom(DEFAULT_PASS);
@@ -111,21 +114,22 @@ async function addAttempt(env, rec) {
   mem.attempts.push(rec);
 }
 async function listAttempts(env) {
-  if (hasDB(env)) { const r = await env.DB.prepare('SELECT * FROM attempts ORDER BY created_at DESC LIMIT 200').all(); return r.results || []; }
-  return mem.attempts.slice().reverse().slice(0, 200);
+  if (hasDB(env)) { const r = await env.DB.prepare('SELECT * FROM attempts ORDER BY created_at DESC LIMIT 500').all(); return r.results || []; }
+  return mem.attempts.slice().reverse().slice(0, 500);
 }
 async function addAudit(env, rec) {
   if (hasDB(env)) { await env.DB.prepare('INSERT INTO audit (id,admin,action,detail,created_at) VALUES (?,?,?,?,?)').bind(rec.id, rec.admin, rec.action, rec.detail, rec.created_at).run(); return; }
   mem.audit.push(rec);
 }
 async function listAudit(env) {
-  if (hasDB(env)) { const r = await env.DB.prepare('SELECT * FROM audit ORDER BY created_at DESC LIMIT 300').all(); return r.results || []; }
-  return mem.audit.slice().reverse().slice(0, 300);
+  if (hasDB(env)) { const r = await env.DB.prepare('SELECT * FROM audit ORDER BY created_at DESC LIMIT 500').all(); return r.results || []; }
+  return mem.audit.slice().reverse().slice(0, 500);
 }
+
 async function readConfig(env) {
   if (hasDB(env)) {
     const row = await env.DB.prepare('SELECT v FROM config WHERE k=?').bind('site').first();
-    if (row) { try { return Object.assign({}, DEFAULT_CONFIG, JSON.parse(row.v), { features: Object.assign({}, DEFAULT_CONFIG.features, (JSON.parse(row.v).features||{})) }); } catch(e){} }
+    if (row) { try { const o=JSON.parse(row.v); return Object.assign({}, DEFAULT_CONFIG, o, { features: Object.assign({}, DEFAULT_CONFIG.features, o.features||{}) }); } catch(e){} }
     return Object.assign({}, DEFAULT_CONFIG, { features: Object.assign({}, DEFAULT_CONFIG.features) });
   }
   if (mem.config) return mem.config;
@@ -133,13 +137,104 @@ async function readConfig(env) {
 }
 async function writeConfig(env, cfg) {
   const clean = {
-    favicon: typeof cfg.favicon === 'string' ? cfg.favicon.slice(0, 200000) : '',
+    favicon: typeof cfg.favicon === 'string' ? cfg.favicon.slice(0, 2000000) : '',
     githubAuth: !!cfg.githubAuth,
     features: { agent: cfg.features && cfg.features.agent !== false, device: cfg.features && cfg.features.device !== false }
   };
   if (hasDB(env)) await env.DB.prepare('INSERT INTO config (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').bind('site', JSON.stringify(clean)).run();
   mem.config = clean;
   return clean;
+}
+
+async function readSettings(env) {
+  if (hasDB(env)) {
+    const row = await env.DB.prepare('SELECT v FROM config WHERE k=?').bind('system').first();
+    if (row) { try { return Object.assign({}, DEFAULT_SETTINGS, JSON.parse(row.v)); } catch(e){} }
+    return Object.assign({}, DEFAULT_SETTINGS);
+  }
+  if (mem.settings) return mem.settings;
+  return Object.assign({}, DEFAULT_SETTINGS);
+}
+async function writeSettings(env, s) {
+  const clean = {
+    siteName: typeof s.siteName === 'string' ? s.siteName.slice(0, 80) : DEFAULT_SETTINGS.siteName,
+    footer: typeof s.footer === 'string' ? s.footer.slice(0, 200) : '',
+    sessionHours: Math.min(720, Math.max(1, Number(s.sessionHours) || 12)),
+    monitorInterval: Math.min(3600, Math.max(10, Number(s.monitorInterval) || 60))
+  };
+  if (hasDB(env)) await env.DB.prepare('INSERT INTO config (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').bind('system', JSON.stringify(clean)).run();
+  mem.settings = clean;
+  return clean;
+}
+
+async function listNodes(env) {
+  if (hasDB(env)) { const r = await env.DB.prepare('SELECT * FROM nodes ORDER BY created_at DESC').all(); return r.results || []; }
+  return mem.nodes.slice().reverse();
+}
+async function addNode(env, d) {
+  if (hasDB(env)) { await env.DB.prepare('INSERT INTO nodes (id,name,host,type,status,remark,last_seen,created_at) VALUES (?,?,?,?,?,?,?,?)').bind(d.id,d.name,d.host,d.type,d.status,d.remark,d.last_seen,d.created_at).run(); return; }
+  mem.nodes.push(d);
+}
+async function updateNode(env, id, fields) {
+  if (hasDB(env)) {
+    const sets = [], vals = [];
+    Object.keys(fields).forEach(function(k){ sets.push(k + '=?'); vals.push(fields[k]); });
+    vals.push(id);
+    await env.DB.prepare('UPDATE nodes SET ' + sets.join(',') + ' WHERE id=?').bind.apply(null, vals).run();
+    return;
+  }
+  const n = mem.nodes.find(function(x){ return x.id === id; }); if (n) Object.assign(n, fields);
+}
+async function deleteNode(env, id) {
+  if (hasDB(env)) { await env.DB.prepare('DELETE FROM nodes WHERE id=?').bind(id).run(); return; }
+  mem.nodes = mem.nodes.filter(function(a){ return a.id !== id; });
+}
+
+async function listAlerts(env) {
+  if (hasDB(env)) { const r = await env.DB.prepare('SELECT * FROM alerts ORDER BY created_at DESC').all(); return r.results || []; }
+  return mem.alerts.slice().reverse();
+}
+async function addAlert(env, d) {
+  if (hasDB(env)) { await env.DB.prepare('INSERT INTO alerts (id,level,title,content,status,created_at) VALUES (?,?,?,?,?,?)').bind(d.id,d.level,d.title,d.content,d.status,d.created_at).run(); return; }
+  mem.alerts.push(d);
+}
+async function updateAlert(env, id, fields) {
+  if (hasDB(env)) {
+    const sets = [], vals = [];
+    Object.keys(fields).forEach(function(k){ sets.push(k + '=?'); vals.push(fields[k]); });
+    vals.push(id);
+    await env.DB.prepare('UPDATE alerts SET ' + sets.join(',') + ' WHERE id=?').bind.apply(null, vals).run();
+    return;
+  }
+  const a = mem.alerts.find(function(x){ return x.id === id; }); if (a) Object.assign(a, fields);
+}
+async function deleteAlert(env, id) {
+  if (hasDB(env)) { await env.DB.prepare('DELETE FROM alerts WHERE id=?').bind(id).run(); return; }
+  mem.alerts = mem.alerts.filter(function(a){ return a.id !== id; });
+}
+
+async function computeMetrics(env) {
+  const attempts = await listAttempts(env);
+  const audit = await listAudit(env);
+  const nodes = await listNodes(env);
+  const alerts = await listAlerts(env);
+  const dayKey = function(ms){ const d=new Date(ms); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+  const today = dayKey(now());
+  const trendMap = {};
+  for (let i = 6; i >= 0; i--) { const d = new Date(now() - i*86400000); trendMap[dayKey(d.getTime())] = 0; }
+  attempts.forEach(function(a){ const k=dayKey(a.created_at); if(k in trendMap) trendMap[k]++; });
+  const trend = Object.keys(trendMap).map(function(k){ return { date:k, count:trendMap[k] }; });
+  return {
+    totalLogins: attempts.length,
+    todayLogins: attempts.filter(function(a){ return dayKey(a.created_at)===today; }).length,
+    successLogins: attempts.filter(function(a){ return a.ok; }).length,
+    failLogins: attempts.filter(function(a){ return !a.ok; }).length,
+    totalAudit: audit.length,
+    nodeCount: nodes.length,
+    onlineNodes: nodes.filter(function(n){ return n.status==='online'; }).length,
+    activeAlerts: alerts.filter(function(a){ return a.status==='active'; }).length,
+    trend: trend
+  };
 }
 
 function roleCan(role, need) {
@@ -174,6 +269,9 @@ export async function onRequest(context) {
     await addAudit(env, { id: uid(), admin: okUser.username, action:'login', detail:'登录成功', created_at: now() });
     return json({ success:true, token: token, user: { id: okUser.id, username: okUser.username, role: okUser.role } });
   }
+
+  if (p === 'config' && method === 'GET') return json({ success:true, config: await readConfig(env), persisted: hasDB(env) });
+  if (p === 'settings' && method === 'GET') return json({ success:true, settings: await readSettings(env), persisted: hasDB(env) });
 
   const bearer = getBearer(request);
   const sess = await verifyToken(bearer);
@@ -246,13 +344,94 @@ export async function onRequest(context) {
   if (p === 'attempts' && method === 'GET') return json({ success:true, list: await listAttempts(env) });
   if (p === 'audit' && method === 'GET') return json({ success:true, list: await listAudit(env) });
 
-  if (p === 'config' && method === 'GET') return json({ success:true, config: await readConfig(env), persisted: hasDB(env) });
   if (p === 'config' && method === 'POST') {
     if (!roleCan(me.role, 'manage')) return json({ success:false, message:'无权限' }, 403);
     let body = {}; try { body = await request.json(); } catch(e){}
     const cfg = await writeConfig(env, body.config || body);
     await addAudit(env, { id:uid(), admin:me.username, action:'config_update', detail:'修改站点配置', created_at:now() });
     return json({ success:true, config: cfg, persisted: hasDB(env) });
+  }
+
+  if (p === 'settings' && method === 'POST') {
+    if (!roleCan(me.role, 'manage')) return json({ success:false, message:'无权限' }, 403);
+    let body = {}; try { body = await request.json(); } catch(e){}
+    const settings = await writeSettings(env, body.settings || body);
+    await addAudit(env, { id:uid(), admin:me.username, action:'settings_update', detail:'修改系统设置', created_at:now() });
+    return json({ success:true, settings: settings, persisted: hasDB(env) });
+  }
+
+  if (p === 'nodes' && method === 'GET') return json({ success:true, list: await listNodes(env) });
+  if (p === 'nodes' && method === 'POST') {
+    if (!roleCan(me.role, 'manage')) return json({ success:false, message:'无权限' }, 403);
+    let body = {}; try { body = await request.json(); } catch(e){}
+    const name = String(body.name||'').trim();
+    if (!name) return json({ success:false, message:'请输入节点名称' }, 400);
+    const id = uid();
+    const rec = { id:id, name:name, host:String(body.host||'').trim(), type:String(body.type||'edge').trim(), status:body.status==='online'?'online':'offline', remark:String(body.remark||'').slice(0,300), last_seen:body.status==='online'?now():0, created_at:now() };
+    await addNode(env, rec);
+    await addAudit(env, { id:uid(), admin:me.username, action:'node_create', detail:'新增节点 '+name, created_at:now() });
+    return json({ success:true, node:rec });
+  }
+
+  if ((m = p.match(/^nodes\/([\w-]+)$/)) && method === 'POST') {
+    if (!roleCan(me.role, 'manage')) return json({ success:false, message:'无权限' }, 403);
+    const id = m[1];
+    let body = {}; try { body = await request.json(); } catch(e){}
+    const fields = {};
+    if (body.name !== undefined) fields.name = String(body.name).trim().slice(0,80);
+    if (body.host !== undefined) fields.host = String(body.host).trim().slice(0,200);
+    if (body.type !== undefined) fields.type = String(body.type).trim().slice(0,40);
+    if (body.status !== undefined) { fields.status = body.status==='online'?'online':'offline'; if(body.status==='online') fields.last_seen = now(); }
+    if (body.remark !== undefined) fields.remark = String(body.remark).slice(0,300);
+    if (Object.keys(fields).length) await updateNode(env, id, fields);
+    await addAudit(env, { id:uid(), admin:me.username, action:'node_update', detail:'修改节点 '+id, created_at:now() });
+    return json({ success:true });
+  }
+
+  if ((m = p.match(/^nodes\/([\w-]+)$/)) && method === 'DELETE') {
+    if (!roleCan(me.role, 'manage')) return json({ success:false, message:'无权限' }, 403);
+    const id = m[1];
+    await deleteNode(env, id);
+    await addAudit(env, { id:uid(), admin:me.username, action:'node_delete', detail:'删除节点 '+id, created_at:now() });
+    return json({ success:true });
+  }
+
+  if (p === 'metrics' && method === 'GET') return json({ success:true, metrics: await computeMetrics(env) });
+
+  if (p === 'alerts' && method === 'GET') return json({ success:true, list: await listAlerts(env) });
+  if (p === 'alerts' && method === 'POST') {
+    if (!roleCan(me.role, 'manage')) return json({ success:false, message:'无权限' }, 403);
+    let body = {}; try { body = await request.json(); } catch(e){}
+    const title = String(body.title||'').trim();
+    if (!title) return json({ success:false, message:'请输入告警标题' }, 400);
+    const level = ['info','warning','critical'].indexOf(body.level)>=0 ? body.level : 'info';
+    const id = uid();
+    const rec = { id:id, level:level, title:title, content:String(body.content||'').slice(0,1000), status:'active', created_at:now() };
+    await addAlert(env, rec);
+    await addAudit(env, { id:uid(), admin:me.username, action:'alert_create', detail:'新增告警 '+title, created_at:now() });
+    return json({ success:true, alert:rec });
+  }
+
+  if ((m = p.match(/^alerts\/([\w-]+)$/)) && method === 'POST') {
+    if (!roleCan(me.role, 'manage')) return json({ success:false, message:'无权限' }, 403);
+    const id = m[1];
+    let body = {}; try { body = await request.json(); } catch(e){}
+    const fields = {};
+    if (body.status==='active'||body.status==='resolved') fields.status = body.status;
+    if (body.level!==undefined && ['info','warning','critical'].indexOf(body.level)>=0) fields.level = body.level;
+    if (body.title!==undefined) fields.title = String(body.title).trim().slice(0,120);
+    if (body.content!==undefined) fields.content = String(body.content).slice(0,1000);
+    if (Object.keys(fields).length) await updateAlert(env, id, fields);
+    await addAudit(env, { id:uid(), admin:me.username, action:'alert_update', detail:'处理告警 '+id, created_at:now() });
+    return json({ success:true });
+  }
+
+  if ((m = p.match(/^alerts\/([\w-]+)$/)) && method === 'DELETE') {
+    if (!roleCan(me.role, 'manage')) return json({ success:false, message:'无权限' }, 403);
+    const id = m[1];
+    await deleteAlert(env, id);
+    await addAudit(env, { id:uid(), admin:me.username, action:'alert_delete', detail:'删除告警 '+id, created_at:now() });
+    return json({ success:true });
   }
 
   if (p === 'check' && method === 'GET') return json({ success:true, valid:true, role: me.role });
