@@ -1,6 +1,4 @@
 const TOKEN_SECRET = 'xz-admin-secret-2026';
-const DEFAULT_USER = 'Admin';
-const DEFAULT_PASS = 'Aa125815';
 const SESSION_MS = 12 * 3600 * 1000;
 
 const DEFAULT_CONFIG = { favicon: '', githubAuth: true, features: { agent: true, device: true } };
@@ -62,18 +60,11 @@ async function initDB(env) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT)').run();
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS nodes (id TEXT PRIMARY KEY, name TEXT, host TEXT, type TEXT, status TEXT, remark TEXT, last_seen INTEGER, created_at INTEGER)').run();
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS alerts (id TEXT PRIMARY KEY, level TEXT, title TEXT, content TEXT, status TEXT, created_at INTEGER)').run();
-  const row = await env.DB.prepare('SELECT id FROM admins WHERE username=?').bind(DEFAULT_USER).first();
-  if (!row) {
-    const h = await hashRandom(DEFAULT_PASS);
-    await env.DB.prepare('INSERT INTO admins (id,username,salt,pass_hash,role,disabled,created_at) VALUES (?,?,?,?,?,?,?)')
-      .bind(uid(), DEFAULT_USER, h.salt, h.hash, 'owner', 0, now()).run();
-  }
 }
 function initMem() {
   if (mem.initialized) return;
   mem.initialized = true;
-  mem.admins = [{ id: uid(), username: DEFAULT_USER, salt: '', pass_hash: '', role: 'owner', disabled: 0, created_at: now() }];
-  mem.admins[0]._pass = DEFAULT_PASS;
+  mem.admins = [];
 }
 
 async function findAdmin(env, username) {
@@ -258,16 +249,38 @@ export async function onRequest(context) {
     const pass = String(body.password || '');
     let okUser = null;
     const a = await findAdmin(env, username);
-    if (a && !a.disabled) {
-      const storedHash = a.pass_hash || (a._pass ? await hashPass(a._pass, a.salt || 'x') : '');
-      const salt = a.salt || 'x';
-      if (await verifyPass(pass, salt, storedHash)) okUser = a;
+    if (a && !a.disabled && a.pass_hash) {
+      if (await verifyPass(pass, a.salt || '', a.pass_hash)) okUser = a;
     }
     await addAttempt(env, { id: uid(), username: username, ok: !!okUser, ip: ip, created_at: now() });
     if (!okUser) return json({ success:false, message:'账号或密码错误' }, 401);
     const token = await makeToken(okUser);
     await addAudit(env, { id: uid(), admin: okUser.username, action:'login', detail:'登录成功', created_at: now() });
     return json({ success:true, token: token, user: { id: okUser.id, username: okUser.username, role: okUser.role } });
+  }
+
+  if (p === 'status' && method === 'GET') {
+    let initialized = false;
+    if (hasDB(env)) { const r = await env.DB.prepare('SELECT id FROM admins LIMIT 1').first(); initialized = !!r; }
+    else { initMem(); initialized = mem.admins.length > 0; }
+    return json({ success:true, initialized: initialized, db: hasDB(env) ? 'd1' : 'memory' });
+  }
+
+  if (p === 'setup' && method === 'POST') {
+    let initialized = false;
+    if (hasDB(env)) { const r = await env.DB.prepare('SELECT id FROM admins LIMIT 1').first(); initialized = !!r; }
+    else { initMem(); initialized = mem.admins.length > 0; }
+    if (initialized) return json({ success:false, message:'管理员已初始化,不能重复设置' }, 403);
+    let body = {}; try { body = await request.json(); } catch(e){}
+    const username = String(body.user || body.username || 'Admin').trim() || 'Admin';
+    const pass = String(body.password || '');
+    if (pass.length < 8) return json({ success:false, message:'密码至少 8 位' }, 400);
+    const h = await hashRandom(pass);
+    const admin = { id: uid(), username: username, salt: h.salt, pass_hash: h.hash, role: 'owner', disabled: 0, created_at: now() };
+    await addAdmin(env, admin);
+    const token = await makeToken(admin);
+    await addAudit(env, { id: uid(), admin: username, action:'setup', detail:'初始化管理员账号', created_at: now() });
+    return json({ success:true, token: token, user: { id: admin.id, username: admin.username, role: admin.role } });
   }
 
   if (p === 'config' && method === 'GET') return json({ success:true, config: await readConfig(env), persisted: hasDB(env) });
