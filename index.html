@@ -14,10 +14,9 @@ body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;backgrou
 .auth-tabs{position:relative;display:flex;border-bottom:1px solid var(--line);margin-bottom:22px}
 .auth-tabs>div:not(.auth-slider){flex:1;text-align:center;padding:10px;cursor:pointer;color:var(--muted);transition:color .25s ease}
 .auth-tabs>div:not(.auth-slider).active{color:var(--blue);font-weight:700}
-.auth-slider{position:absolute;bottom:-1px;left:0;width:33.333%;height:2px;padding:0;box-sizing:border-box;background:var(--blue);transition:transform .28s ease}
+.auth-slider{position:absolute;bottom:-1px;left:0;width:50%;height:2px;padding:0;box-sizing:border-box;background:var(--blue);transition:transform .28s ease}
 .auth-slider.sms{transform:translateX(0)}
 .auth-slider.pwd{transform:translateX(100%)}
-.auth-slider.admin{transform:translateX(200%)}
 .auth-form{display:none}
 .auth-form.active{display:block;animation:fade .25s ease}
 .code-row{display:flex;gap:10px;align-items:stretch}
@@ -110,7 +109,6 @@ textarea:focus{border-color:var(--blue)}
   <div class="auth-tabs">
     <div id="tabSms" class="active" onclick="switchAuth('sms')">短信验证码</div>
     <div id="tabPwd" onclick="switchAuth('pwd')">用户名密码</div>
-    <div id="tabAdmin" onclick="switchAuth('admin')">管理员</div>
     <div id="authSlider" class="auth-slider sms"></div>
   </div>
 
@@ -155,21 +153,6 @@ textarea:focus{border-color:var(--blue)}
       </div>
     </div>
     <button id="loginBtn" class="block" onclick="doLogin()">登录</button>
-  </div>
-
-  <div id="formAdmin" class="auth-form">
-    <div id="adminLoginBox">
-      <div class="field"><label>管理员账号</label><input id="adminUser" autocomplete="username" value="Admin" /></div>
-      <div class="field"><label>密码</label><input id="adminPass" type="password" autocomplete="current-password" /></div>
-      <button id="adminLoginBtn" class="block" onclick="doAdminLogin()">进入管理后台</button>
-    </div>
-    <div id="adminSetupBox" style="display:none">
-      <p class="tip" style="margin:0 0 16px">首次使用，请设置管理员账号和密码。密码至少 8 位，设置后请妥善保存。</p>
-      <div class="field"><label>管理员账号</label><input id="setupUser" value="Admin" /></div>
-      <div class="field"><label>密码(至少 8 位)</label><input id="setupPass" type="password" autocomplete="new-password" /></div>
-      <div class="field"><label>确认密码</label><input id="setupPass2" type="password" autocomplete="new-password" /></div>
-      <button id="adminSetupBtn" class="block" onclick="doAdminSetup()">设置并进入</button>
-    </div>
   </div>
 
   <div id="authMsg" class="msg"></div>
@@ -448,39 +431,11 @@ function switchAuth(mode){
   authMode=mode;
   $('tabSms').classList.toggle('active',mode==='sms');
   $('tabPwd').classList.toggle('active',mode==='pwd');
-  $('tabAdmin').classList.toggle('active',mode==='admin');
   $('authSlider').className='auth-slider '+mode;
   $('formSms').classList.toggle('active',mode==='sms');
   $('formPwd').classList.toggle('active',mode==='pwd');
-  $('formAdmin').classList.toggle('active',mode==='admin');
   $('authMsg').textContent='';
-  if(mode!=='admin'){ loadCaptcha(); }
-  else { checkAdminStatus(); }
-}
-function checkAdminStatus(){
-  $('adminSetupBox').style.display='none';
-  $('adminLoginBox').style.display='';
-  adminApi('/status','GET',null,true).then(function(res){
-    if(!res.success) return;
-    if(res.initialized===false){
-      $('adminSetupBox').style.display='';
-      $('adminLoginBox').style.display='none';
-    }
-  }).catch(function(){});
-}
-function doAdminSetup(){
-  var u=$('setupUser').value.trim(), p=$('setupPass').value, p2=$('setupPass2').value;
-  if(!u){ $('authMsg').textContent='请输入管理员账号'; return; }
-  if(p.length<8){ $('authMsg').textContent='密码至少 8 位'; return; }
-  if(p!==p2){ $('authMsg').textContent='两次密码不一致'; return; }
-  $('adminSetupBtn').disabled=true; $('authMsg').textContent='设置中...';
-  adminApi('/setup','POST',{user:u,password:p},true).then(function(res){
-    if(!res.success) throw new Error(res.message||'设置失败');
-    localStorage.setItem(ADMIN_TOKEN_KEY, res.token);
-    $('setupPass').value=''; $('setupPass2').value=''; $('authMsg').textContent='';
-    $('adminSetupBtn').disabled=false;
-    showAdmin();
-  }).catch(function(e){ $('authMsg').textContent=e.message; $('adminSetupBtn').disabled=false; });
+  loadCaptcha();
 }
 function onCcChange(){ $('authMsg').textContent=''; }
 function fullPhone(){
@@ -553,17 +508,6 @@ function doLogout(){
   localStorage.removeItem(TOKEN_KEY); showAuth();
 }
 
-function doAdminLogin(){
-  var u=$('adminUser').value.trim(), p=$('adminPass').value;
-  if(!u||!p){ $('authMsg').textContent='请填写账号和密码'; return; }
-  $('adminLoginBtn').disabled=true; $('authMsg').textContent='登录中...';
-  adminApi('/login','POST',{user:u,password:p},true).then(function(res){
-    if(!res.success) throw new Error(res.message||'登录失败');
-    localStorage.setItem(ADMIN_TOKEN_KEY, res.token);
-    $('adminPass').value=''; $('authMsg').textContent='';
-    showAdmin();
-  }).catch(function(e){ $('authMsg').textContent=e.message; $('adminLoginBtn').disabled=false; });
-}
 function adminLogout(){
   localStorage.removeItem(ADMIN_TOKEN_KEY); showAuth();
 }
@@ -928,7 +872,7 @@ function saveSettings(){
 
 function showAuth(){
   $('appPage').style.display='none'; $('adminPage').style.display='none'; $('authPage').style.display='block';
-  $('loginBtn').disabled=false; $('smsLoginBtn').disabled=false; $('adminLoginBtn').disabled=false;
+  $('loginBtn').disabled=false; $('smsLoginBtn').disabled=false;
   $('sendBtn').disabled=false; $('sendBtn').textContent='发送验证码'; smsCountdown=0;
   switchAuth('sms');
 }
@@ -1168,8 +1112,7 @@ function unbindDev(aid,deviceId){
       }).catch(function(e){ toast(e.message); });
     }
   }catch(e){}
-  if(getAdminToken()){ showAdmin(); }
-  else if(getToken()){ showApp(); }
+  if(getToken()){ showApp(); }
   else { switchAuth('sms'); showAuth(); }
 })();
 </script>
