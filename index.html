@@ -158,9 +158,18 @@ textarea:focus{border-color:var(--blue)}
   </div>
 
   <div id="formAdmin" class="auth-form">
-    <div class="field"><label>管理员账号</label><input id="adminUser" autocomplete="username" value="Admin" /></div>
-    <div class="field"><label>密码</label><input id="adminPass" type="password" autocomplete="current-password" /></div>
-    <button id="adminLoginBtn" class="block" onclick="doAdminLogin()">进入管理后台</button>
+    <div id="adminLoginBox">
+      <div class="field"><label>管理员账号</label><input id="adminUser" autocomplete="username" value="Admin" /></div>
+      <div class="field"><label>密码</label><input id="adminPass" type="password" autocomplete="current-password" /></div>
+      <button id="adminLoginBtn" class="block" onclick="doAdminLogin()">进入管理后台</button>
+    </div>
+    <div id="adminSetupBox" style="display:none">
+      <p class="tip" style="margin:0 0 16px">首次使用，请设置管理员账号和密码。密码至少 8 位，设置后请妥善保存。</p>
+      <div class="field"><label>管理员账号</label><input id="setupUser" value="Admin" /></div>
+      <div class="field"><label>密码(至少 8 位)</label><input id="setupPass" type="password" autocomplete="new-password" /></div>
+      <div class="field"><label>确认密码</label><input id="setupPass2" type="password" autocomplete="new-password" /></div>
+      <button id="adminSetupBtn" class="block" onclick="doAdminSetup()">设置并进入</button>
+    </div>
   </div>
 
   <div id="authMsg" class="msg"></div>
@@ -445,7 +454,33 @@ function switchAuth(mode){
   $('formPwd').classList.toggle('active',mode==='pwd');
   $('formAdmin').classList.toggle('active',mode==='admin');
   $('authMsg').textContent='';
-  if(mode!=='admin') loadCaptcha();
+  if(mode!=='admin'){ loadCaptcha(); }
+  else { checkAdminStatus(); }
+}
+function checkAdminStatus(){
+  $('adminSetupBox').style.display='none';
+  $('adminLoginBox').style.display='';
+  adminApi('/status','GET',null,true).then(function(res){
+    if(!res.success) return;
+    if(res.initialized===false){
+      $('adminSetupBox').style.display='';
+      $('adminLoginBox').style.display='none';
+    }
+  }).catch(function(){});
+}
+function doAdminSetup(){
+  var u=$('setupUser').value.trim(), p=$('setupPass').value, p2=$('setupPass2').value;
+  if(!u){ $('authMsg').textContent='请输入管理员账号'; return; }
+  if(p.length<8){ $('authMsg').textContent='密码至少 8 位'; return; }
+  if(p!==p2){ $('authMsg').textContent='两次密码不一致'; return; }
+  $('adminSetupBtn').disabled=true; $('authMsg').textContent='设置中...';
+  adminApi('/setup','POST',{user:u,password:p},true).then(function(res){
+    if(!res.success) throw new Error(res.message||'设置失败');
+    localStorage.setItem(ADMIN_TOKEN_KEY, res.token);
+    $('setupPass').value=''; $('setupPass2').value=''; $('authMsg').textContent='';
+    $('adminSetupBtn').disabled=false;
+    showAdmin();
+  }).catch(function(e){ $('authMsg').textContent=e.message; $('adminSetupBtn').disabled=false; });
 }
 function onCcChange(){ $('authMsg').textContent=''; }
 function fullPhone(){
@@ -626,9 +661,14 @@ function doGithubBind(){
 function changeMyPassword(){
   var p=$('myNewPass').value;
   if(p.length<6){ toast('新密码至少 6 位'); return; }
+  if(!confirm('确定修改密码?修改后需要用新密码重新登录。')) return;
   adminApi('/password','POST',{password:p}).then(function(res){
     if(!res.success) throw new Error(res.message||'修改失败');
-    $('myNewPass').value=''; toast('密码已修改');
+    $('myNewPass').value='';
+    localStorage.removeItem(ADMIN_TOKEN_KEY);
+    alert('密码修改成功,请使用新密码重新登录');
+    showAuth();
+    switchAuth('admin');
   }).catch(function(e){ toast(e.message); });
 }
 var SUB_ADMINS=[];
