@@ -159,6 +159,20 @@ textarea:focus{border-color:var(--blue)}
   <div id="githubEntry" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--line);text-align:center">
     <button class="ghost small" onclick="doGithubBind()">使用 GitHub 认证登录</button>
   </div>
+  <div style="text-align:center;margin-top:14px"><a href="#admin" onclick="showAdminAuth();return false" style="color:var(--muted);font-size:12px;text-decoration:none">管理员入口</a></div>
+</div>
+
+<div id="adminAuthPage" class="auth-card" style="display:none">
+  <h2 id="admTitle">管理员登录</h2>
+  <div class="auth-form active">
+    <div class="field"><label>账号</label><input id="admUser" autocomplete="username" /></div>
+    <div class="field"><label>密码</label><input id="admPass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')adminSubmit()" /></div>
+    <div class="field" id="admPass2Box" style="display:none"><label>确认密码</label><input id="admPass2" type="password" autocomplete="new-password" /></div>
+    <div class="field" id="admSetupBox" style="display:none"><label>初始化口令(环境变量 SETUP_TOKEN)</label><input id="admSetup" type="password" /></div>
+    <button id="admBtn" class="block" onclick="adminSubmit()">登录</button>
+  </div>
+  <div id="admMsg" class="msg"></div>
+  <div style="text-align:center;margin-top:12px"><a href="#" onclick="backToUserLogin();return false" style="color:var(--muted);font-size:12px;text-decoration:none">返回用户登录</a></div>
 </div>
 
 <div id="appPage" class="app">
@@ -312,7 +326,7 @@ textarea:focus{border-color:var(--blue)}
       <button class="ghost" onclick="loadSettings()">重新加载</button>
       <span id="settingsStatus" class="desc" style="align-self:center"></span>
     </div>
-    <p class="tip">说明：会话时长修改后，管理员需重新登录才生效（当前实现为签发时固定 12 小时，后续可接入动态时长）。</p>
+    <p class="tip">说明：会话时长对之后新登录的管理员生效；监控刷新间隔保存后，下次进入监控看板时生效。</p>
   </div>
 
   <div id="apanelLogs" class="panel">
@@ -371,7 +385,12 @@ function adminApi(path, method, body, skipAuth){
   if(!skipAuth && getAdminToken()) headers['Authorization']='Bearer '+getAdminToken();
   var opt={method:method||'GET',headers:headers};
   if(body!==undefined && body!==null) opt.body=JSON.stringify(body);
-  return fetch(ADMIN_BASE+path,opt).then(function(r){return r.json().catch(function(){return {success:false,message:'HTTP '+r.status};});});
+  return fetch(ADMIN_BASE+path,opt).then(function(r){
+    return r.json().catch(function(){return {success:false,message:'HTTP '+r.status+'(服务端未返回 JSON,请查看 Pages 函数日志)'};}).then(function(res){
+      if(r.status===401 && !skipAuth){ localStorage.removeItem(ADMIN_TOKEN_KEY); showAdminAuth('登录已过期,请重新登录'); }
+      return res;
+    });
+  });
 }
 
 var SITE_CONFIG = { favicon:'', githubAuth:true, features:{agent:true,device:true} };
@@ -399,6 +418,7 @@ function loadSiteConfig(){
   }).catch(function(){});
 }
 function applySettings(s){
+  if(s.monitorInterval) MONITOR_SEC=Number(s.monitorInterval)||60;
   if(s.siteName){
     document.title=s.siteName;
     var ht=document.querySelector('#authPage h2'); if(ht) ht.textContent=s.siteName;
@@ -509,11 +529,48 @@ function doLogout(){
 }
 
 function adminLogout(){
-  localStorage.removeItem(ADMIN_TOKEN_KEY); showAuth();
+  localStorage.removeItem(ADMIN_TOKEN_KEY); showAdminAuth();
+}
+var ADMIN_SETUP_MODE=false;
+function backToUserLogin(){ if(location.hash==='#admin') history.replaceState({},'',location.pathname+location.search); showAuth(); }
+function showAdminAuth(msg){
+  clearInterval(METRIC_TIMER);
+  $('authPage').style.display='none'; $('appPage').style.display='none'; $('adminPage').style.display='none'; $('adminAuthPage').style.display='block';
+  if(location.hash!=='#admin') history.replaceState({},'',location.pathname+location.search+'#admin');
+  $('admMsg').textContent=msg||'检测中...';
+  $('admBtn').disabled=true;
+  adminApi('/status','GET',null,true).then(function(res){
+    if(!res.success) throw new Error(res.message||'后端异常');
+    ADMIN_SETUP_MODE=!res.initialized;
+    $('admTitle').textContent=ADMIN_SETUP_MODE?'初始化管理员(首次使用)':'管理员登录';
+    $('admBtn').textContent=ADMIN_SETUP_MODE?'创建所有者账号':'登录';
+    $('admPass2Box').style.display=ADMIN_SETUP_MODE?'':'none';
+    $('admSetupBox').style.display=(ADMIN_SETUP_MODE&&res.needSetupToken)?'':'none';
+    $('admPass').autocomplete=ADMIN_SETUP_MODE?'new-password':'current-password';
+    $('admMsg').textContent=msg|| (ADMIN_SETUP_MODE?'尚未创建管理员,请设置所有者账号(密码至少 8 位)':'');
+    $('admBtn').disabled=false;
+  }).catch(function(e){ $('admMsg').textContent=e.message; $('admBtn').disabled=false; });
+}
+function adminSubmit(){
+  var u=$('admUser').value.trim(), p=$('admPass').value;
+  if(!u||!p){ $('admMsg').textContent='请填写账号和密码'; return; }
+  var path='/login', body={username:u,password:p};
+  if(ADMIN_SETUP_MODE){
+    if(p.length<8){ $('admMsg').textContent='密码至少 8 位'; return; }
+    if(p!==$('admPass2').value){ $('admMsg').textContent='两次密码不一致'; return; }
+    path='/setup'; body.setupToken=$('admSetup').value;
+  }
+  $('admBtn').disabled=true; $('admMsg').textContent='请稍候...';
+  adminApi(path,'POST',body,true).then(function(res){
+    if(!res.success) throw new Error(res.message||'失败');
+    localStorage.setItem(ADMIN_TOKEN_KEY,res.token);
+    $('admPass').value=''; $('admPass2').value=''; $('admMsg').textContent='';
+    showAdmin();
+  }).catch(function(e){ $('admMsg').textContent=e.message; $('admBtn').disabled=false; });
 }
 var ADMIN_ROLE='owner';
 function showAdmin(){
-  $('authPage').style.display='none'; $('appPage').style.display='none'; $('adminPage').style.display='block';
+  $('authPage').style.display='none'; $('appPage').style.display='none'; $('adminAuthPage').style.display='none'; $('adminPage').style.display='block';
   adminApi('/me').then(function(res){
     if(res.success && res.user){
       ADMIN_ROLE=res.user.role;
@@ -537,7 +594,8 @@ function switchAdmin(name){
   if(name==='config') loadAdminConfig();
   if(name==='accounts') loadSubAdmins();
   if(name==='nodes') loadNodes();
-  if(name==='monitor') loadMetrics();
+  clearInterval(METRIC_TIMER);
+  if(name==='monitor'){ loadMetrics(); METRIC_TIMER=setInterval(loadMetrics, MONITOR_SEC*1000); }
   if(name==='alerts') loadAlerts();
   if(name==='settings') loadSettings();
   if(name==='logs'){ loadAudit(); loadAttempts(); }
@@ -586,7 +644,7 @@ function saveAdminConfig(){
   $('cfgStatus').textContent='保存中...';
   adminApi('/config','POST',{config:cfg}).then(function(res){
     if(!res.success){
-      if(/过期|unauthor/i.test(res.message||'')){ localStorage.removeItem(ADMIN_TOKEN_KEY); showAuth(); return; }
+      if(/过期|unauthor/i.test(res.message||'')){ localStorage.removeItem(ADMIN_TOKEN_KEY); showAdminAuth(); return; }
       throw new Error(res.message||'保存失败');
     }
     applySiteConfig(res.config||cfg);
@@ -611,8 +669,7 @@ function changeMyPassword(){
     $('myNewPass').value='';
     localStorage.removeItem(ADMIN_TOKEN_KEY);
     alert('密码修改成功,请使用新密码重新登录');
-    showAuth();
-    switchAuth('admin');
+    showAdminAuth();
   }).catch(function(e){ toast(e.message); });
 }
 var SUB_ADMINS=[];
@@ -776,7 +833,7 @@ function delNode(i){
   }).catch(function(e){ toast(e.message); });
 }
 
-var METRIC_TIMER=null;
+var METRIC_TIMER=null, MONITOR_SEC=60;
 function loadMetrics(){
   adminApi('/metrics').then(function(res){
     if(!res.success) throw new Error(res.message||'加载失败');
@@ -788,7 +845,7 @@ function loadMetrics(){
     $('metricTrend').innerHTML=tr.map(function(x){
       return '<div class="trend-row"><span class="d">'+esc(x.date)+'</span><span class="bar" style="width:'+Math.round(x.count/max*260)+'px"></span><span class="c">'+esc(x.count)+'</span></div>';
     }).join('')||'<div class="empty">暂无数据</div>';
-    $('monitorTip').textContent='数据来源:登录记录、审计日志、节点状态、告警。每 60 秒可手动刷新。';
+    $('monitorTip').textContent='数据来源:登录记录、审计日志、节点状态、告警。'+'自动刷新间隔 '+MONITOR_SEC+' 秒(可在「系统设置」修改)。';
   }).catch(function(e){ $('metricCards').innerHTML='<div class="empty">'+esc(e.message)+'</div>'; });
 }
 
@@ -861,7 +918,7 @@ function saveSettings(){
   $('settingsStatus').textContent='保存中...';
   adminApi('/settings','POST',body).then(function(res){
     if(!res.success){
-      if(/过期|unauthor/i.test(res.message||'')){ localStorage.removeItem(ADMIN_TOKEN_KEY); showAuth(); return; }
+      if(/过期|unauthor/i.test(res.message||'')){ localStorage.removeItem(ADMIN_TOKEN_KEY); showAdminAuth(); return; }
       throw new Error(res.message||'保存失败');
     }
     $('settingsStatus').textContent=res.persisted?'已保存到数据库(D1)':'已保存(内存,绑定 D1 后可永久保存)';
@@ -871,7 +928,7 @@ function saveSettings(){
 }
 
 function showAuth(){
-  $('appPage').style.display='none'; $('adminPage').style.display='none'; $('authPage').style.display='block';
+  $('appPage').style.display='none'; $('adminPage').style.display='none'; $('adminAuthPage').style.display='none'; $('authPage').style.display='block';
   $('loginBtn').disabled=false; $('smsLoginBtn').disabled=false;
   $('sendBtn').disabled=false; $('sendBtn').textContent='发送验证码'; smsCountdown=0;
   switchAuth('sms');
@@ -1112,7 +1169,8 @@ function unbindDev(aid,deviceId){
       }).catch(function(e){ toast(e.message); });
     }
   }catch(e){}
-  if(getToken()){ showApp(); }
+  if(location.hash==='#admin'){ if(getAdminToken()) showAdmin(); else showAdminAuth(); }
+  else if(getToken()){ showApp(); }
   else { switchAuth('sms'); showAuth(); }
 })();
 </script>
