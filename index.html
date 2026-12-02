@@ -7,59 +7,64 @@
 <link id="faviconLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9IjY0IiBmaWxsPSIjMWE1NmRiIi8+PHBhdGggZD0iTTE1MCAxNTBoMjEydjQ0SDE1MHpNMTUwIDIzNGgyMTJ2NDRIMTUwek0xNTAgMzE4aDE0MHY0NEgxNTB6IiBmaWxsPSIjZmZmIi8+PC9zdmc+" />
 <style>
 :root {
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
-  --primary-soft: rgba(37, 99, 235, 0.1);
-  --bg: #f3f4f6;
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --primary-soft: rgba(79, 70, 229, 0.12);
+  --bg: #f8fafc;
   --card: #ffffff;
-  --text: #111827;
-  --muted: #6b7280;
-  --line: #e5e7eb;
-  --input-bg: #f9fafb;
+  --text: #0f172a;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --input-bg: #f1f5f9;
   --red: #ef4444;
   --red-soft: rgba(239, 68, 68, 0.1);
   --green: #10b981;
   --green-soft: rgba(16, 185, 129, 0.12);
-  --shadow: 0 2px 8px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.03);
-  --radius-lg: 14px;
-  --radius-md: 10px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.05), 0 4px 12px rgba(0,0,0,0.03);
+  --radius-lg: 16px;
+  --radius-md: 12px;
   --radius-sm: 8px;
 }
-
+body.dark {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --line: #334155;
+  --input-bg: #1e293b;
+  --shadow: 0 4px 20px rgba(0,0,0,0.3);
+  --primary-soft: rgba(99, 102, 241, 0.2);
+}
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
   background: var(--bg);
   color: var(--text);
   font-size: 14px;
   line-height: 1.5;
+  transition: background 0.3s, color 0.3s;
 }
-
-/* 认证卡片 */
 .auth-wrap {
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 20px;
+  background: linear-gradient(135deg, #f8fafc 0%, #e0e7ff 100%);
 }
+body.dark .auth-wrap { background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); }
 .auth-card {
   width: 100%;
-  max-width: 400px;
+  max-width: 420px;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
-  padding: 28px 22px;
+  padding: 32px 24px;
 }
-.auth-header {
-  margin-bottom: 22px;
-  text-align: center;
-}
-.auth-header h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
-
-/* 分段控制器 Tab */
+.auth-header { margin-bottom: 24px; text-align: center; }
+.auth-header h2 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
 .segmented {
   position: relative;
   display: flex;
@@ -67,18 +72,19 @@ body {
   padding: 4px;
   border-radius: var(--radius-md);
   border: 1px solid var(--line);
-  margin-bottom: 20px;
+  margin-bottom: 22px;
 }
 .segmented-item {
   flex: 1;
   text-align: center;
-  padding: 8px 0;
+  padding: 9px 0;
   font-size: 13px;
   font-weight: 500;
   color: var(--muted);
   cursor: pointer;
   z-index: 1;
   transition: color 0.2s;
+  border-radius: 8px;
 }
 .segmented-item.active { color: var(--text); font-weight: 600; }
 .segmented-bg {
@@ -86,21 +92,18 @@ body {
   top: 4px; bottom: 4px; left: 4px;
   width: calc(50% - 4px);
   background: var(--card);
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.08);
   transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .segmented-bg.right { transform: translateX(100%); }
-
 .auth-form { display: none; }
 .auth-form.active { display: block; animation: fadeIn 0.25s ease; }
-
-/* 表单控件 */
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
 .field label { font-size: 12px; font-weight: 500; color: var(--muted); }
 input, select, textarea {
   width: 100%;
-  padding: 11px 12px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
   background: var(--input-bg);
   color: var(--text);
@@ -113,21 +116,19 @@ input:focus, select:focus, textarea:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--primary-soft);
 }
-textarea { resize: vertical; min-height: 84px; font-family: inherit; }
-
+textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 .inline-row { display: flex; gap: 8px; align-items: stretch; }
 .cap-box {
-  width: 116px; height: 42px;
+  width: 120px; height: 44px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   display: flex; align-items: center; justify-content: center;
   cursor: pointer; overflow: hidden; background: #fff; flex: none;
 }
+body.dark .cap-box { background: #1e293b; }
 .cap-box svg { width: 100%; height: 100%; }
-
-/* 按钮 */
 button {
-  padding: 11px 16px;
+  padding: 12px 16px;
   border: none;
   background: var(--primary);
   color: #fff;
@@ -141,79 +142,72 @@ button {
 button:hover { background: var(--primary-hover); }
 button:active { transform: scale(0.98); }
 button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
-button.block { width: 100%; margin-top: 4px; }
+button.block { width: 100%; margin-top: 6px; }
 button.ghost {
-  background: var(--input-bg);
+  background: transparent;
   color: var(--text);
   border: 1px solid var(--line);
 }
-button.ghost:hover { border-color: var(--primary); color: var(--primary); }
+button.ghost:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
 button.danger {
   background: var(--red-soft);
   color: var(--red);
 }
 button.danger:hover { background: var(--red); color: #fff; }
 button.small { padding: 7px 12px; font-size: 13px; }
-
+button.icon { padding: 8px; min-width: 36px; }
 .msg { font-size: 13px; min-height: 18px; margin-top: 12px; text-align: center; color: var(--red); }
-
-/* 主应用容器 */
-.app { display: none; max-width: 680px; margin: 0 auto; padding: 14px 14px 40px; }
-
+.app { display: none; max-width: 720px; margin: 0 auto; padding: 16px 16px 48px; }
 .topbar {
   display: flex; justify-content: space-between; align-items: center;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
-  padding: 12px 16px;
-  margin-bottom: 14px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
 }
-.topbar h1 { margin: 0; font-size: 17px; font-weight: 700; color: var(--text); }
-.topbar .right { display: flex; align-items: center; gap: 8px; }
+.topbar h1 { margin: 0; font-size: 18px; font-weight: 700; }
+.topbar .right { display: flex; align-items: center; gap: 10px; }
 .user-pill {
   font-size: 12px; color: var(--muted);
-  background: var(--input-bg); padding: 4px 10px;
+  background: var(--input-bg); padding: 5px 12px;
   border-radius: 20px; border: 1px solid var(--line);
-  max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-
 .panel { display: none; }
 .panel.active { display: block; animation: fadeIn 0.25s ease; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-
-/* 工具栏与卡片列表 */
-.toolbar { display: flex; gap: 8px; margin-bottom: 14px; }
+.toolbar { display: flex; gap: 8px; margin-bottom: 16px; align-items: center; }
 .toolbar input { flex: 1; background: var(--card); }
-
+.stats { font-size: 13px; color: var(--muted); margin-left: auto; }
 .card-list { display: flex; flex-direction: column; gap: 12px; }
 .item-card {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
-  padding: 16px;
-  transition: border-color 0.2s;
+  padding: 18px;
+  transition: border-color 0.2s, transform 0.15s, box-shadow 0.15s;
 }
-.item-card:hover { border-color: var(--primary); }
+.item-card:hover { border-color: var(--primary); transform: translateY(-1px); box-shadow: 0 8px 25px rgba(0,0,0,0.08); }
 .item-head {
   display: flex; justify-content: space-between; align-items: flex-start;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
-.item-title { font-size: 16px; font-weight: 600; color: var(--text); margin: 0 0 4px; }
+.item-title { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
 .item-sub {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px; color: var(--muted);
+  display: flex; align-items: center; gap: 6px;
 }
 .item-actions {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
-  padding-top: 12px;
+  padding-top: 14px;
   border-top: 1px solid var(--line);
 }
-
-/* 状态徽章与呼吸灯 */
 .badge {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 10px; border-radius: 20px;
@@ -232,33 +226,29 @@ button.small { padding: 7px 12px; font-size: 13px; }
   70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
   100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
 }
-
 .section-card {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
-  padding: 16px;
-  margin-bottom: 14px;
+  padding: 18px;
+  margin-bottom: 16px;
 }
 .section-title {
   font-size: 15px; font-weight: 600; margin: 0 0 14px;
   display: flex; justify-content: space-between; align-items: center;
 }
-
 .empty, .loading {
   text-align: center; color: var(--muted);
-  padding: 36px 16px;
+  padding: 40px 20px;
   background: var(--card);
   border: 1px dashed var(--line);
   border-radius: var(--radius-lg);
 }
-
-/* 底部抽屉式弹窗 */
 .mask {
   position: fixed; inset: 0;
-  background: rgba(15, 23, 42, 0.4);
-  backdrop-filter: blur(2px);
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(4px);
   z-index: 50; display: none;
   align-items: flex-end; justify-content: center;
 }
@@ -266,58 +256,55 @@ button.small { padding: 7px 12px; font-size: 13px; }
 .modal {
   background: var(--card);
   border-top: 1px solid var(--line);
-  width: 100%; max-width: 540px; max-height: 88vh;
+  width: 100%; max-width: 560px; max-height: 90vh;
   overflow-y: auto;
   border-radius: 20px 20px 0 0;
-  padding: 22px 20px 28px;
+  padding: 24px 22px 32px;
 }
 @media (min-width: 600px) {
   .mask { align-items: center; padding: 16px; }
   .modal { border-radius: var(--radius-lg); border: 1px solid var(--line); }
 }
 .modal-handle {
-  width: 36px; height: 4px; background: var(--line);
-  border-radius: 4px; margin: -8px auto 14px;
+  width: 40px; height: 4px; background: var(--line);
+  border-radius: 4px; margin: -10px auto 16px;
 }
 @media (min-width: 600px) { .modal-handle { display: none; } }
-.modal h3 { margin: 0 0 16px; font-size: 17px; font-weight: 700; }
-.modal .foot { display: flex; gap: 10px; margin-top: 20px; }
+.modal h3 { margin: 0 0 18px; font-size: 18px; font-weight: 700; }
+.modal .foot { display: flex; gap: 10px; margin-top: 22px; }
 .modal .foot button { flex: 1; }
-
 .toast {
-  position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+  position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
   background: var(--card); color: var(--text);
   border: 1px solid var(--line);
   border-left: 4px solid var(--primary);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
-  padding: 11px 18px; border-radius: var(--radius-md);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+  padding: 12px 20px; border-radius: var(--radius-md);
   font-size: 13px; font-weight: 500;
-  z-index: 99; display: none; max-width: 88vw;
+  z-index: 99; display: none; max-width: 90vw;
 }
 .toast.ok { border-left-color: var(--green); }
 .toast.err { border-left-color: var(--red); }
-
-.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.copy-btn { font-size: 11px; padding: 2px 8px; opacity: 0.7; }
+.copy-btn:hover { opacity: 1; }
 </style>
 </head>
 <body>
-
 <div id="authPage" class="auth-wrap">
   <div class="auth-card">
     <div class="auth-header">
       <h2 id="authTitle">AI 控制台</h2>
     </div>
-
     <div class="segmented">
       <div class="segmented-bg" id="authSlider"></div>
       <div id="tabSms" class="segmented-item active" onclick="switchAuth('sms')">短信验证码</div>
       <div id="tabPwd" class="segmented-item" onclick="switchAuth('pwd')">账号密码</div>
     </div>
-
     <div id="formSms" class="auth-form active">
       <div class="field"><label>手机号</label>
         <div class="inline-row">
-          <select id="cc" style="width:88px;flex:none" onchange="onCcChange()">
+          <select id="cc" style="width:92px;flex:none" onchange="onCcChange()">
             <option value="+86">+86</option>
             <option value="+852">+852</option>
             <option value="+853">+853</option>
@@ -339,12 +326,11 @@ button.small { padding: 7px 12px; font-size: 13px; }
       <div class="field"><label>短信验证码</label>
         <div class="inline-row">
           <input id="smsCode" inputmode="numeric" maxlength="6" placeholder="6 位数字" />
-          <button id="sendBtn" class="ghost" style="width:116px;flex:none" onclick="sendSmsCode()">获取验证码</button>
+          <button id="sendBtn" class="ghost" style="width:120px;flex:none" onclick="sendSmsCode()">获取验证码</button>
         </div>
       </div>
       <button id="smsLoginBtn" class="block" onclick="doPhoneLogin()">登录控制台</button>
     </div>
-
     <div id="formPwd" class="auth-form">
       <div class="field"><label>用户名</label><input id="username" autocomplete="username" placeholder="请输入用户名" /></div>
       <div class="field"><label>密码</label><input id="password" type="password" autocomplete="current-password" placeholder="请输入密码" /></div>
@@ -356,40 +342,35 @@ button.small { padding: 7px 12px; font-size: 13px; }
       </div>
       <button id="loginBtn" class="block" onclick="doLogin()">登录控制台</button>
     </div>
-
     <div id="authMsg" class="msg"></div>
-    <div id="githubEntry" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--line);text-align:center">
+    <div id="githubEntry" style="display:none;margin-top:18px;padding-top:18px;border-top:1px solid var(--line);text-align:center">
       <button class="ghost block" onclick="doGithubBind()">使用 GitHub 账号登录</button>
     </div>
   </div>
 </div>
-
 <div id="appPage" class="app">
   <div class="topbar">
     <h1 id="appTitle">AI 控制台</h1>
     <div class="right">
       <span class="user-pill" id="who">加载中</span>
+      <button class="ghost small icon" onclick="toggleTheme()" title="切换主题" id="themeBtn">🌙</button>
       <button class="ghost small" onclick="doLogout()">退出</button>
     </div>
   </div>
-
   <div class="segmented" id="mainTabs">
     <div class="segmented-bg" id="mainSlider"></div>
     <div id="tabAgent" class="segmented-item active" onclick="switchPanel('agent')">智能体</div>
     <div id="tabDevice" class="segmented-item" onclick="switchPanel('device')">设备管理</div>
   </div>
-
-  <!-- 智能体面板 -->
   <div id="panelAgent" class="panel active">
     <div class="toolbar">
       <input id="agentSearch" placeholder="搜索智能体名称..." onkeydown="if(event.key==='Enter')loadAgents()" />
       <button class="ghost small" onclick="loadAgents()">搜索</button>
       <button class="small" onclick="openCreate()">+ 新建</button>
+      <span class="stats" id="agentStats"></span>
     </div>
     <div id="agentList"><div class="loading">加载智能体中...</div></div>
   </div>
-
-  <!-- 设备管理面板 -->
   <div id="panelDevice" class="panel">
     <div class="section-card">
       <div class="section-title">
@@ -404,17 +385,14 @@ button.small { padding: 7px 12px; font-size: 13px; }
         <label>设备验证码（屏幕显示的 6 位码）</label>
         <div class="inline-row">
           <input id="devCode" inputmode="numeric" maxlength="6" placeholder="输入 6 位验证码" />
-          <button style="flex:none;padding:0 20px" onclick="bindDevice()">绑定</button>
+          <button style="flex:none;padding:0 22px" onclick="bindDevice()">绑定</button>
         </div>
       </div>
     </div>
-
     <div id="devList"><div class="empty">请先选择智能体</div></div>
   </div>
 </div>
-
 <div id="toast" class="toast"></div>
-
 <div id="mask" class="mask" onclick="if(event.target===this)closeModal()">
   <div class="modal">
     <div class="modal-handle"></div>
@@ -426,7 +404,6 @@ button.small { padding: 7px 12px; font-size: 13px; }
     </div>
   </div>
 </div>
-
 <script>
 var API_BASE = '/api';
 var TOKEN_KEY = 'ai_console_token';
@@ -465,6 +442,20 @@ function api(path, method, body, skipAuth){
       }
       return res.data;
     });
+}
+
+function toggleTheme(){
+  document.body.classList.toggle('dark');
+  var isDark = document.body.classList.contains('dark');
+  localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  $('themeBtn').textContent = isDark ? '☀️' : '🌙';
+}
+function initTheme(){
+  var saved = localStorage.getItem('theme');
+  if(saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)){
+    document.body.classList.add('dark');
+    $('themeBtn').textContent = '☀️';
+  }
 }
 
 var SITE_CONFIG = { favicon:'', githubAuth:true, features:{agent:true,device:true} };
@@ -626,7 +617,7 @@ function switchPanel(name){
   $('tabDevice').classList.toggle('active', name === 'device');
   $('mainSlider').className = 'segmented-bg' + (name === 'device' ? ' right' : '');
 }
-function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&','<':'<','>':'>','"':'"',"'":'&#39;'}[c]; }); }
 
 function extractVoices(data){
   var out = [], seen = {};
@@ -670,6 +661,7 @@ function loadAgents(){
   api(q).then(function(data){
     var list = Array.isArray(data) ? data : (data && (data.agents || data.list || data.items)) || [];
     agents = list;
+    $('agentStats').textContent = list.length ? ('共 ' + list.length + ' 个') : '';
     if(!list.length){
       $('agentList').innerHTML = '<div class="empty">暂无智能体，点击右上角「+ 新建」</div>';
       fillAgentSel();
@@ -681,7 +673,8 @@ function loadAgents(){
       var name = a.name || a.agent_name || '未命名';
       h += '<div class="item-card">'
         + '<div class="item-head">'
-        + '<div><div class="item-title">' + esc(name) + '</div><div class="item-sub">ID: ' + esc(id) + '</div></div>'
+        + '<div><div class="item-title">' + esc(name) + '</div>'
+        + '<div class="item-sub">ID: ' + esc(id) + ' <button class="ghost small copy-btn" onclick="copyText(\'' + esc(id) + '\')">复制</button></div></div>'
         + '<span class="badge">小智 Lite</span>'
         + '</div>'
         + '<div class="item-actions">'
@@ -695,6 +688,10 @@ function loadAgents(){
     $('agentList').innerHTML = h + '</div>';
     fillAgentSel();
   }).catch(function(e){ $('agentList').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+}
+
+function copyText(text){
+  navigator.clipboard.writeText(text).then(function(){ toast('已复制到剪贴板'); }).catch(function(){ toast('复制失败', 'err'); });
 }
 
 var modalAction = null;
@@ -738,10 +735,13 @@ function openRename(id){
     });
 }
 function delAgent(id){
-  if(!confirm('确定删除这个智能体？该操作不可恢复。')) return;
-  api('/agents/delete', 'POST', {id: Number(id)}).then(function(){
-    toast('已删除'); loadAgents();
-  }).catch(function(e){ toast(e.message, 'err'); });
+  openModal('确认删除', '<p style="margin:0;color:var(--muted)">确定删除这个智能体？该操作不可恢复。</p>', '删除', function(){
+    $('modalOk').disabled = true;
+    api('/agents/delete', 'POST', {id: Number(id)}).then(function(){
+      closeModal(); toast('已删除'); loadAgents();
+    }).catch(function(e){ toast(e.message, 'err'); $('modalOk').disabled = false; });
+  });
+  $('modalOk').className = 'danger';
 }
 
 var cfgResources = null;
@@ -790,6 +790,7 @@ function openConfig(id){
     var mt = agent.memory_type || 'OFF';
     if(mt === 'SHORT_TERM' || mt === 'LONG_TERM') $('cMem').value = mt;
     $('modalOk').disabled = false;
+    $('modalOk').className = '';
     modalAction = function(){
       var pitch = Number($('cPitch').value);
       if(isNaN(pitch) || pitch < -3 || pitch > 3) pitch = 0;
@@ -870,13 +871,17 @@ function bindDevice(){
 }
 
 function unbindDev(aid, deviceId){
-  if(!confirm('确定解绑该设备？')) return;
-  api('/agents/' + encodeURIComponent(aid) + '/devices/delete', 'POST', {deviceId: deviceId})
-    .then(function(){ toast('已解绑设备'); loadDevices(); })
-    .catch(function(e){ toast(e.message, 'err'); });
+  openModal('确认解绑', '<p style="margin:0;color:var(--muted)">确定解绑该设备？</p>', '解绑', function(){
+    $('modalOk').disabled = true;
+    api('/agents/' + encodeURIComponent(aid) + '/devices/delete', 'POST', {deviceId: deviceId})
+      .then(function(){ closeModal(); toast('已解绑设备'); loadDevices(); })
+      .catch(function(e){ toast(e.message, 'err'); $('modalOk').disabled = false; });
+  });
+  $('modalOk').className = 'danger';
 }
 
 (function init(){
+  initTheme();
   loadSiteConfig();
   try {
     var code = new URLSearchParams(location.search).get('code');
