@@ -700,17 +700,19 @@ function switchPanel(name){
 }
 
 (function bindSwipe(){
-  var sx = 0, sy = 0, dx = 0, dir = null;
+  var sx = 0, sy = 0, dx = 0, dir = null, tracking = false;
 
-  panelView.addEventListener('touchstart', function(e){
+  document.addEventListener('touchstart', function(e){
     if(e.touches.length !== 1) return;
+    if($('mask').classList.contains('active') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){ tracking = false; return; }
+    tracking = true;
     sx = e.touches[0].clientX;
     sy = e.touches[0].clientY;
     dx = 0; dir = null;
   }, {passive:true});
 
-  panelView.addEventListener('touchmove', function(e){
-    if(e.touches.length !== 1) return;
+  document.addEventListener('touchmove', function(e){
+    if(!tracking || e.touches.length !== 1) return;
     var x = e.touches[0].clientX - sx;
     var y = e.touches[0].clientY - sy;
     if(dir === null){
@@ -737,8 +739,8 @@ function switchPanel(name){
     if(target === 0 && $('tabAgent').style.display === 'none') target = 1;
     setPanel(target);
   }
-  panelView.addEventListener('touchend', end, {passive:true});
-  panelView.addEventListener('touchcancel', end, {passive:true});
+  document.addEventListener('touchend', function(){ if(!tracking) return; tracking = false; end(); }, {passive:true});
+  document.addEventListener('touchcancel', function(){ if(!tracking) return; tracking = false; end(); }, {passive:true});
 })();
 
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
