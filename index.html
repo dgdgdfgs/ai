@@ -821,7 +821,8 @@ function loadAgents(){
       h += `<div class="item-card">
         <div class="item-head">
           <div style="min-width:0;flex:1">
-            <div class="item-title" style="font-size:15px;font-weight:600">ID：<span class="item-sub">${esc(id)}</span> <button class="copy-icon" aria-label="复制 ID" onclick="event.stopPropagation();copyText('${esc(id)}')" title="复制 ID">▢</button></div>
+            <div class="item-title" style="font-size:15px;font-weight:600">${esc(name)}</div>
+            <div class="item-sub">ID：${esc(id)} <button class="copy-icon" aria-label="复制 ID" onclick="event.stopPropagation();copyText('${esc(id)}')" title="复制 ID">▢</button></div>
             <div class="agent-meta"><span class="model-name">型号：${esc(model)}</span></div>
           </div>
           <div class="card-menu-wrap"><button class="card-menu-trigger" aria-label="更多操作" onclick="toggleAgentMenu(event,'${esc(id)}')">⋯</button>
