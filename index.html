@@ -8,15 +8,15 @@
 <link id="faviconLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9IjY0IiBmaWxsPSIjMWE1NmRiIi8+PHBhdGggZD0iTTE1MCAxNTBoMjEydjQ0SDE1MHpNMTUwIDIzNGgyMTJ2NDRIMTUwek0xNTAgMzE4aDE0MHY0NEgxNTB6IiBmaWxsPSIjZmZmIi8+PC9zdmc+" />
 <style>
 :root {
-  --primary: #456b61;
+  --primary: #6f9fcf;
   --primary-hover: #45685f;
-  --primary-soft: rgba(69, 107, 97, 0.08);
-  --bg: #f6f7f6;
+  --primary-soft: rgba(111, 159, 207, 0.12);
+  --bg: #f7f9fc;
   --card: #ffffff;
   --text: #0f172a;
   --muted: #64748b;
   --line: #e2e8f0;
-  --input-bg: #f8f9f8;
+  --input-bg: #f2f6fb;
   --red: #ef4444;
   --red-soft: rgba(239, 68, 68, 0.1);
   --green: #10b981;
@@ -180,7 +180,7 @@ button.icon { padding: 8px; min-width: 36px; }
   transition: border-color 0.16s, background 0.16s;
   cursor:pointer;
 }
-.item-card:hover { border-color:#cbd5d1; background:#fdfefd; }
+.item-card:hover { border-color:#c9d9e9; background:#fbfdff; }
 .item-head {
   display: flex; justify-content: space-between; align-items: flex-start;
   margin-bottom: 14px;
@@ -308,6 +308,8 @@ button.icon { padding: 8px; min-width: 36px; }
 #panelAgent,#panelDevice { touch-action:pan-y; }
 .panel.active { animation:panelIn .18s ease both; }
 @keyframes panelIn { from { opacity:.78; } to { opacity:1; } }
+@keyframes panelSlideFromRight { from { opacity:.72; transform:translateX(34px); } to { opacity:1; transform:translateX(0); } }
+@keyframes panelSlideFromLeft { from { opacity:.72; transform:translateX(-34px); } to { opacity:1; transform:translateX(0); } }
 .app { width:100%; }
 .item-card { min-width:0; }
 .item-title,.item-sub { overflow-wrap:anywhere; }
@@ -663,13 +665,20 @@ function showApp(){
   loadAgents();
 }
 
+var panelDirection = 'next';
 function switchPanel(name){
+  var oldName = $('panelDevice').classList.contains('active') ? 'device' : 'agent';
+  if(oldName === name) return;
+  panelDirection = name === 'device' ? 'next' : 'prev';
+  var nextPanel = name === 'agent' ? $('panelAgent') : $('panelDevice');
   $('panelAgent').classList.toggle('active', name === 'agent');
   $('panelDevice').classList.toggle('active', name === 'device');
   $('tabAgent').classList.toggle('active', name === 'agent');
   $('tabDevice').classList.toggle('active', name === 'device');
   $('mainSlider').className = 'segmented-bg' + (name === 'device' ? ' right' : '');
   $('mainSlider').style.transform = '';
+  nextPanel.style.animation = (name === 'device' ? 'panelSlideFromRight' : 'panelSlideFromLeft') + ' .28s cubic-bezier(.22,.75,.25,1) both';
+  setTimeout(function(){ nextPanel.style.animation = ''; }, 300);
 }
 // Swipe horizontally across the content to move between the two main sections.
 (function bindPanelSwipe(){
@@ -757,13 +766,6 @@ function scheduleAgentSearch(){
   clearTimeout(agentSearchTimer);
   agentSearchTimer = setTimeout(loadAgents, 280);
 }
-function agentState(a){
-  var raw = String(a.status || a.state || a.run_status || a.runtime_status || '').toLowerCase();
-  if(a.configured === false || a.is_configured === false || raw.indexOf("unconfigured") >= 0 || raw.indexOf("未配置") >= 0) return {cls:"unconfigured", text:"未配置"};
-  if(a.online === false || a.is_online === false || raw.indexOf("offline") >= 0 || raw.indexOf("离线") >= 0) return {cls:"offline", text:"离线"};
-  if(a.online === true || a.is_online === true || raw.indexOf("running") >= 0 || raw.indexOf("online") >= 0 || raw.indexOf("运行") >= 0) return {cls:"running", text:"运行中"};
-  return {cls:"", text:"状态未知"};
-}
 function toggleAgentMenu(event, id){
   event.stopPropagation();
   var target = $("agentMenu_" + id);
@@ -789,16 +791,15 @@ function loadAgents(){
       var id = a.id || a.agent_id;
       var name = a.name || a.agent_name || '未命名';
       var model = a.model_name || a.model || a.llm_model || a.modelName || '小智 Lite';
-      var state = agentState(a);
-      h += `<div class="item-card" role="button" tabindex="0" onclick="openConfig(${esc(id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openConfig(${esc(id)})}">
+      h += `<div class="item-card">
         <div class="item-head">
           <div style="min-width:0;flex:1">
-            <div class="item-title">${esc(name)}</div>
-            <div class="item-sub">ID: ${esc(id)} <button class="copy-icon" aria-label="复制 ID" onclick="event.stopPropagation();copyText('${esc(id)}')" title="复制 ID">▢</button></div>
-            <div class="agent-meta"><span class="model-name">${esc(model)}</span><span class="agent-status ${state.cls}"><i class="dot"></i>${state.text}</span></div>
+            <div class="item-title" style="font-size:15px;font-weight:600">ID：<span class="item-sub">${esc(id)}</span> <button class="copy-icon" aria-label="复制 ID" onclick="event.stopPropagation();copyText('${esc(id)}')" title="复制 ID">▢</button></div>
+            <div class="agent-meta"><span class="model-name">型号：${esc(model)}</span></div>
           </div>
           <div class="card-menu-wrap"><button class="card-menu-trigger" aria-label="更多操作" onclick="toggleAgentMenu(event,'${esc(id)}')">⋯</button>
             <div class="card-menu" id="agentMenu_${esc(id)}">
+              <button onclick="event.stopPropagation();openConfig(${esc(id)})">设置</button>
               <button onclick="event.stopPropagation();goDevices(${esc(id)})">设备管理</button>
               <button onclick="event.stopPropagation();openRename(${esc(id)})">重命名</button>
               <button class="danger" onclick="event.stopPropagation();delAgent(${esc(id)})">删除智能体</button>
