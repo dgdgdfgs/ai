@@ -8,33 +8,23 @@
 <link id="faviconLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9IjY0IiBmaWxsPSIjMWE1NmRiIi8+PHBhdGggZD0iTTE1MCAxNTBoMjEydjQ0SDE1MHpNMTUwIDIzNGgyMTJ2NDRIMTUwek0xNTAgMzE4aDE0MHY0NEgxNTB6IiBmaWxsPSIjZmZmIi8+PC9zdmc+" />
 <style>
 :root {
-  --primary: #52796f;
+  --primary: #456b61;
   --primary-hover: #45685f;
-  --primary-soft: rgba(82, 121, 111, 0.10);
-  --bg: #f7f8f7;
+  --primary-soft: rgba(69, 107, 97, 0.08);
+  --bg: #f6f7f6;
   --card: #ffffff;
   --text: #0f172a;
   --muted: #64748b;
   --line: #e2e8f0;
-  --input-bg: #f1f5f9;
+  --input-bg: #f8f9f8;
   --red: #ef4444;
   --red-soft: rgba(239, 68, 68, 0.1);
   --green: #10b981;
   --green-soft: rgba(16, 185, 129, 0.12);
-  --shadow: 0 1px 3px rgba(0,0,0,0.05), 0 4px 12px rgba(0,0,0,0.03);
-  --radius-lg: 16px;
-  --radius-md: 12px;
-  --radius-sm: 8px;
-}
-body.dark {
-  --bg: #0f172a;
-  --card: #1e293b;
-  --text: #f1f5f9;
-  --muted: #94a3b8;
-  --line: #334155;
-  --input-bg: #1e293b;
-  --shadow: 0 4px 20px rgba(0,0,0,0.3);
-  --primary-soft: rgba(82, 121, 111, 0.16);
+  --shadow: none;
+  --radius-lg: 10px;
+  --radius-md: 8px;
+  --radius-sm: 6px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body {
@@ -54,7 +44,6 @@ body {
   padding: 20px;
   background: var(--bg);
 }
-body.dark .auth-wrap { background: var(--bg); }
 .auth-card {
   width: 100%;
   max-width: 420px;
@@ -126,7 +115,6 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
   display: flex; align-items: center; justify-content: center;
   cursor: pointer; overflow: hidden; background: #fff; flex: none;
 }
-body.dark .cap-box { background: #1e293b; }
 .cap-box svg { width: 100%; height: 100%; }
 button {
   padding: 12px 16px;
@@ -161,54 +149,66 @@ button.icon { padding: 8px; min-width: 36px; }
 .app { display: none; max-width: 720px; margin: 0 auto; padding: 16px 16px 48px; }
 .topbar {
   display: flex; justify-content: space-between; align-items: center;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow);
-  padding: 14px 18px;
-  margin-bottom: 16px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 8px 2px 14px;
+  margin-bottom: 14px;
 }
 .topbar h1 { margin: 0; font-size: 18px; font-weight: 700; }
 .topbar .right { display: flex; align-items: center; gap: 10px; }
-.user-pill {
-  font-size: 12px; color: var(--muted);
-  background: var(--input-bg); padding: 5px 12px;
-  border-radius: 20px; border: 1px solid var(--line);
-  max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
+.user-pill { font-size:12px; color:var(--muted); background:transparent; padding:0; border:0; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .panel { display: none; }
 .panel.active { display: block; animation: fadeIn 0.25s ease; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.toolbar { display: flex; gap: 8px; margin-bottom: 16px; align-items: center; }
+.toolbar { display:flex; gap:10px; margin-bottom:16px; align-items:center; flex-wrap:wrap; }
+.search-wrap { position:relative; flex:1; min-width:160px; }
+.search-wrap:before { content:"⌕"; position:absolute; left:13px; top:50%; transform:translateY(-53%); color:var(--muted); font-size:21px; pointer-events:none; }
+.search-wrap input { padding-left:40px; margin:0; }
+.toolbar .create-btn { flex:none; }
 .toolbar input { flex: 1; background: var(--card); }
 .stats { font-size: 13px; color: var(--muted); margin-left: auto; }
 .card-list { display: flex; flex-direction: column; gap: 12px; }
 .item-card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow);
-  padding: 18px;
-  transition: border-color 0.2s, transform 0.15s, box-shadow 0.15s;
+  border-radius: 8px;
+  box-shadow: none;
+  padding: 16px;
+  transition: border-color 0.16s, background 0.16s;
+  cursor:pointer;
 }
-.item-card:hover { border-color: var(--line); transform: none; box-shadow: var(--shadow); }
+.item-card:hover { border-color:#cbd5d1; background:#fdfefd; }
 .item-head {
   display: flex; justify-content: space-between; align-items: flex-start;
   margin-bottom: 14px;
 }
-.item-title { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+.item-title { font-size:18px; font-weight:650; margin:0 0 5px; letter-spacing:-.25px; }
 .item-sub {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px; color: var(--muted);
   display: flex; align-items: center; gap: 6px;
 }
-.item-actions {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
+.item-actions { display:none; }
+.agent-meta { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:7px; }
+.model-name { color:var(--muted); font-size:12px; }
+.agent-status { display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:12px; }
+.agent-status .dot { width:7px; height:7px; border-radius:50%; background:#9ca3af; }
+.agent-status.running .dot { background:#43856b; }
+.agent-status.offline .dot { background:#9ca3af; }
+.agent-status.unconfigured .dot { background:#c28a45; }
+.card-menu-wrap { position:relative; flex:none; }
+.card-menu-trigger { width:34px; height:34px; padding:0; color:var(--muted); background:transparent; border:0; font-size:22px; border-radius:6px; }
+.card-menu-trigger:hover { background:var(--input-bg); color:var(--text); }
+.card-menu { display:none; position:absolute; right:0; top:38px; z-index:10; min-width:132px; padding:5px; background:var(--card); border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,.09); }
+.card-menu.open { display:block; }
+.card-menu button { display:flex; width:100%; justify-content:flex-start; padding:9px 10px; color:var(--text); background:transparent; border-radius:5px; font-size:13px; }
+.card-menu button:hover { background:var(--input-bg); }
+.card-menu button.danger { color:var(--red); border-top:1px solid var(--line); border-radius:0 0 5px 5px; margin-top:4px; }
+.copy-icon { border:0; background:transparent; color:var(--muted); padding:1px 4px; font-size:14px; min-width:0; }
+.copy-icon:hover { color:var(--primary); background:transparent; }
 .badge {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 10px; border-radius: 20px;
@@ -219,8 +219,7 @@ button.icon { padding: 8px; min-width: 36px; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
 .badge.online .dot {
   background: var(--green);
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
-  animation: pulse 2s infinite;
+  box-shadow:none;
 }
 @keyframes pulse {
   0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
@@ -230,9 +229,9 @@ button.icon { padding: 8px; min-width: 36px; }
 .section-card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow);
-  padding: 18px;
+  border-radius: 8px;
+  box-shadow: none;
+  padding: 16px;
   margin-bottom: 16px;
 }
 .section-title {
@@ -244,7 +243,7 @@ button.icon { padding: 8px; min-width: 36px; }
   padding: 40px 20px;
   background: var(--card);
   border: 1px dashed var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: 8px;
 }
 .mask {
   position: fixed; inset: 0;
@@ -292,17 +291,17 @@ button.icon { padding: 8px; min-width: 36px; }
 
 /* Quiet navigation: labels with a slim moving underline */
 #mainTabs {
-  position:fixed; left:0; right:0; bottom:0; z-index:30;
-  display:flex; margin:0; padding:0 12px env(safe-area-inset-bottom);
-  height:48px; border:0; border-top:1px solid var(--line); border-radius:0;
+  position:sticky; top:57px; z-index:17;
+  display:flex; margin:0 0 14px; padding:0;
+  height:42px; border:0; border-bottom:1px solid var(--line); border-radius:0;
   background:var(--bg); box-shadow:none;
 }
 #mainTabs .segmented-item {
-  min-height:42px; display:flex; align-items:center; justify-content:center;
+  min-height:41px; display:flex; align-items:center; justify-content:center;
   border-radius:0; background:transparent; font-size:13px;
 }
 #mainTabs .segmented-bg {
-  top:auto; bottom:0; height:2px; width:calc(50% - 12px); left:12px;
+  top:auto; bottom:0; height:2px; width:50%; left:0;
   border-radius:0; background:var(--primary); box-shadow:none;
   transition:transform .28s cubic-bezier(.22,.75,.25,1);
 }
@@ -325,24 +324,23 @@ button.icon { padding: 8px; min-width: 36px; }
   .auth-wrap { min-height:100svh; padding:18px 14px calc(18px + env(safe-area-inset-bottom)); }
   .auth-card { padding:26px 18px; border-radius:20px; }
   .auth-header h2 { font-size:23px; }
-  .app { max-width:none; padding:10px 12px calc(62px + env(safe-area-inset-bottom)); }
-  .topbar { padding:12px 13px; border-radius:15px; gap:8px; position:sticky; top:0; z-index:18; }
+  .app { max-width:none; padding:10px 12px calc(24px + env(safe-area-inset-bottom)); }
+  .topbar { padding:9px 2px 13px; border-radius:0; gap:8px; position:sticky; top:0; z-index:18; background:var(--bg); }
   .topbar h1 { font-size:16px; max-width:40vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .topbar .right { gap:6px; }
-  .user-pill { max-width:82px; padding:5px 8px; }
+  
   .topbar button { padding:9px 10px; font-size:12px; }
-  #mainTabs { left:0; right:0; bottom:0; height:48px; padding-bottom:env(safe-area-inset-bottom); }
-  #mainTabs .segmented-item { min-height:42px; font-size:13px; }
-  .toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:7px; align-items:center; }
-  .toolbar input { min-width:0; grid-column:1 / -1; }
+  #mainTabs { top:54px; height:40px; margin-bottom:12px; }
+  #mainTabs .segmented-item { min-height:39px; font-size:13px; }
+  .toolbar { display:flex; gap:8px; align-items:center; }
+  .search-wrap { min-width:0; flex:1; }
   .toolbar button { min-height:42px; }
   .stats { margin-left:0; text-align:right; }
   .card-list { gap:10px; }
-  .item-card { padding:15px; border-radius:16px; }
+  .item-card { padding:15px; border-radius:8px; }
   .item-head { gap:10px; }
-  .item-actions { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-  .item-actions button { min-height:42px; font-size:13px; }
-  .section-card { padding:15px; border-radius:16px; }
+  
+  .section-card { padding:15px; border-radius:8px; box-shadow:none; }
   .grid-2 { grid-template-columns:1fr; gap:0; }
   .inline-row { gap:7px; }
   .inline-row input { min-width:0; }
@@ -358,7 +356,7 @@ button.icon { padding: 8px; min-width: 36px; }
   .tts-preview button { flex:1; min-height:44px; }
   .toast { top:calc(10px + env(safe-area-inset-top)); max-width:calc(100vw - 28px); }
 }
-@media (min-width:600px) { .app { max-width:760px; padding-bottom:64px; } #mainTabs { max-width:760px; left:50%; right:auto; width:100%; transform:translateX(-50%); } }
+@media (min-width:600px) { .app { max-width:760px; padding-bottom:32px; } #mainTabs { max-width:760px; } }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
 
 </style>
@@ -425,7 +423,6 @@ button.icon { padding: 8px; min-width: 36px; }
   <div class="topbar">
     <h1 id="appTitle">AI 控制台</h1>
     <div class="right">
-      <span class="user-pill" id="who">加载中</span>
       <button class="ghost small" onclick="doLogout()">退出</button>
     </div>
   </div>
@@ -436,9 +433,8 @@ button.icon { padding: 8px; min-width: 36px; }
   </div>
   <div id="panelAgent" class="panel active">
     <div class="toolbar">
-      <input id="agentSearch" placeholder="搜索智能体名称..." onkeydown="if(event.key==='Enter')loadAgents()" />
-      <button class="ghost small" onclick="loadAgents()">搜索</button>
-      <button class="small" onclick="openCreate()">+ 新建</button>
+      <div class="search-wrap"><input id="agentSearch" placeholder="搜索智能体名称..." oninput="scheduleAgentSearch()" /></div>
+      <button class="small create-btn" onclick="openCreate()">+ 新建</button>
       <span class="stats" id="agentStats"></span>
     </div>
     <div id="agentList"><div class="loading">加载智能体中...</div></div>
@@ -664,9 +660,6 @@ function showAuth(){
 function showApp(){
   $('authPage').style.display = 'none';
   $('appPage').style.display = 'block';
-  api('/auth/me').then(function(me){
-    $('who').textContent = (me && (me.username || me.nickname || me.phone)) || '已登录';
-  }).catch(function(){});
   loadAgents();
 }
 
@@ -696,7 +689,7 @@ function switchPanel(name){
       var dx = e.touches[0].clientX - startX;
       var dy = e.touches[0].clientY - startY;
       if(Math.abs(dy) > Math.abs(dx) * 1.15) { tracking = false; slider.style.transition = ''; return; }
-      var progress = activeName === 'agent' ? Math.max(0, Math.min(1, dx / Math.max(1, el.clientWidth))) : Math.max(0, Math.min(1, 1 + dx / Math.max(1, el.clientWidth)));
+      var progress = activeName === 'agent' ? Math.max(0, Math.min(1, -dx / Math.max(1, el.clientWidth))) : Math.max(0, Math.min(1, 1 + dx / Math.max(1, el.clientWidth)));
       slider.style.transform = 'translateX(' + (progress * 100) + '%)';
     }, {passive:true});
     el.addEventListener('touchend', function(e){
@@ -759,6 +752,25 @@ function extractVoices(data){
 }
 
 var agents = [];
+var agentSearchTimer = null;
+function scheduleAgentSearch(){
+  clearTimeout(agentSearchTimer);
+  agentSearchTimer = setTimeout(loadAgents, 280);
+}
+function agentState(a){
+  var raw = String(a.status || a.state || a.run_status || a.runtime_status || '').toLowerCase();
+  if(a.configured === false || a.is_configured === false || raw.indexOf("unconfigured") >= 0 || raw.indexOf("未配置") >= 0) return {cls:"unconfigured", text:"未配置"};
+  if(a.online === false || a.is_online === false || raw.indexOf("offline") >= 0 || raw.indexOf("离线") >= 0) return {cls:"offline", text:"离线"};
+  if(a.online === true || a.is_online === true || raw.indexOf("running") >= 0 || raw.indexOf("online") >= 0 || raw.indexOf("运行") >= 0) return {cls:"running", text:"运行中"};
+  return {cls:"", text:"状态未知"};
+}
+function toggleAgentMenu(event, id){
+  event.stopPropagation();
+  var target = $("agentMenu_" + id);
+  document.querySelectorAll(".card-menu.open").forEach(function(menu){ if(menu !== target) menu.classList.remove("open"); });
+  if(target) target.classList.toggle("open");
+}
+document.addEventListener("click", function(){ document.querySelectorAll(".card-menu.open").forEach(function(menu){ menu.classList.remove("open"); }); });
 function loadAgents(){
   $('agentList').innerHTML = '<div class="loading">加载中...</div>';
   var kw = ($('agentSearch').value || '').trim();
@@ -768,7 +780,7 @@ function loadAgents(){
     agents = list;
     $('agentStats').textContent = list.length ? ('共 ' + list.length + ' 个') : '';
     if(!list.length){
-      $('agentList').innerHTML = '<div class="empty">暂无智能体，点击右上角「+ 新建」</div>';
+      $('agentList').innerHTML = '<div class="empty">暂无智能体，点击右上角「+ 新建」开始创建</div>';
       fillAgentSel();
       return;
     }
@@ -776,19 +788,24 @@ function loadAgents(){
     list.forEach(function(a){
       var id = a.id || a.agent_id;
       var name = a.name || a.agent_name || '未命名';
-      h += '<div class="item-card">'
-        + '<div class="item-head">'
-        + '<div><div class="item-title">' + esc(name) + '</div>'
-        + '<div class="item-sub">ID: ' + esc(id) + ' <button class="ghost small copy-btn" onclick="copyText(\'' + esc(id) + '\')">复制</button></div></div>'
-        + '<span class="badge">小智 Lite</span>'
-        + '</div>'
-        + '<div class="item-actions">'
-        + '<button class="small ghost" onclick="openConfig(' + esc(id) + ')">配置</button>'
-        + '<button class="small ghost" onclick="goDevices(' + esc(id) + ')">设备</button>'
-        + '<button class="small ghost" onclick="openRename(' + esc(id) + ')">改名</button>'
-        + '<button class="small danger" onclick="delAgent(' + esc(id) + ')">删除</button>'
-        + '</div>'
-        + '</div>';
+      var model = a.model_name || a.model || a.llm_model || a.modelName || '小智 Lite';
+      var state = agentState(a);
+      h += `<div class="item-card" role="button" tabindex="0" onclick="openConfig(${esc(id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openConfig(${esc(id)})}">
+        <div class="item-head">
+          <div style="min-width:0;flex:1">
+            <div class="item-title">${esc(name)}</div>
+            <div class="item-sub">ID: ${esc(id)} <button class="copy-icon" aria-label="复制 ID" onclick="event.stopPropagation();copyText('${esc(id)}')" title="复制 ID">▢</button></div>
+            <div class="agent-meta"><span class="model-name">${esc(model)}</span><span class="agent-status ${state.cls}"><i class="dot"></i>${state.text}</span></div>
+          </div>
+          <div class="card-menu-wrap"><button class="card-menu-trigger" aria-label="更多操作" onclick="toggleAgentMenu(event,'${esc(id)}')">⋯</button>
+            <div class="card-menu" id="agentMenu_${esc(id)}">
+              <button onclick="event.stopPropagation();goDevices(${esc(id)})">设备管理</button>
+              <button onclick="event.stopPropagation();openRename(${esc(id)})">重命名</button>
+              <button class="danger" onclick="event.stopPropagation();delAgent(${esc(id)})">删除智能体</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
     });
     $('agentList').innerHTML = h + '</div>';
     fillAgentSel();
