@@ -149,6 +149,19 @@ button.icon { padding: 8px; min-width: 36px; }
 .admin-entry { text-align: center; margin-top: 14px; font-size: 12px; }
 .admin-entry a { color: var(--muted); text-decoration: none; }
 .admin-entry a:hover { color: var(--primary); }
+.admin-page { position: fixed; inset: 0; z-index: 40; background: var(--bg); overflow-y: auto; display: none; padding: 12px 14px calc(40px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
+.admin-page.active { display: block; }
+.admin-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 2px 12px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.admin-title { font-size: 18px; font-weight: 700; }
+.admin-tabs { display: flex; gap: 4px; overflow-x: auto; background: var(--input-bg); padding: 4px; border-radius: var(--radius-md); border: 1px solid var(--line); margin-bottom: 14px; }
+.admin-tab { flex: none; padding: 7px 12px; border: 0; background: transparent; color: var(--muted); font-size: 13px; border-radius: 6px; }
+.admin-tab:hover { background: transparent; color: var(--text); }
+.admin-tab.active, .admin-tab.active:hover { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.admin-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.admin-row:last-child { border-bottom: 0; }
+.admin-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex: none; max-width: 50%; }
+.admin-acts button { padding: 6px 10px; font-size: 12px; }
+.admin-page .section-card { margin-bottom: 14px; }
 .app { display: none; max-width: 720px; margin: 0 auto; padding: 16px 16px 48px; }
 .topbar {
   display: flex; justify-content: space-between; align-items: center;
@@ -480,6 +493,24 @@ button.icon { padding: 8px; min-width: 36px; }
     </div>
   </div>
 </div>
+<div id="adminPage" class="admin-page">
+  <div class="admin-top">
+    <span class="admin-title">管理员面板</span>
+    <div style="display:flex;gap:8px">
+      <button class="ghost small" onclick="closeAdmin()">返回</button>
+      <button class="ghost small" onclick="adminLogout()">退出</button>
+    </div>
+  </div>
+  <div class="admin-tabs" id="adminTabs">
+    <button class="admin-tab active" data-tab="overview" onclick="switchAdminTab('overview')">概览</button>
+    <button class="admin-tab" data-tab="admins" onclick="switchAdminTab('admins')">管理员</button>
+    <button class="admin-tab" data-tab="nodes" onclick="switchAdminTab('nodes')">节点</button>
+    <button class="admin-tab" data-tab="alerts" onclick="switchAdminTab('alerts')">告警</button>
+    <button class="admin-tab" data-tab="logs" onclick="switchAdminTab('logs')">日志</button>
+    <button class="admin-tab" data-tab="settings" onclick="switchAdminTab('settings')">设置</button>
+  </div>
+  <div id="adminBody"></div>
+</div>
 <div id="toast" class="toast"></div>
 <audio id="ttsPreviewAudio" preload="none"></audio>
 <div id="mask" class="mask" onclick="if(event.target===this)closeModal()">
@@ -633,24 +664,233 @@ function adminLogin(){
     })
     .catch(function(e){ $('aMsg').textContent = e.message; $('modalOk').disabled = false; });
 }
+var adminRole = '';
+var adminTab = 'overview';
+var ADMIN_ROLE_NAME = {owner: '所有者', admin: '管理员', viewer: '只读'};
+var ADMIN_LEVEL_NAME = {info: '信息', warning: '警告', critical: '严重'};
+function adminCan(){ return adminRole === 'owner'; }
+function adminFmtTime(ts){ return ts ? new Date(ts).toLocaleString('zh-CN', {hour12: false}) : '-'; }
+function adminBodyHtml(h){ $('adminBody').innerHTML = h; }
+function adminRowHtml(left, acts){ return '<div class="admin-row"><div style="min-width:0;flex:1">' + left + '</div><div class="admin-acts">' + acts + '</div></div>'; }
+function adminBtn(label, onclick, cls){ return '<button class="' + (cls || 'ghost') + ' small" onclick="' + onclick + '">' + label + '</button>'; }
+
 function showAdminPanel(){
-  openModal('管理员面板', '<div class="loading">加载中...</div>', '退出管理员', adminLogout);
-  adminApi('metrics').then(function(res){
-    var m = res.metrics || {};
-    var rows = [['总登录次数', m.totalLogins], ['今日登录', m.todayLogins], ['登录成功', m.successLogins], ['登录失败', m.failLogins],
-                ['操作日志', m.totalAudit], ['节点总数', m.nodeCount], ['在线节点', m.onlineNodes], ['活跃告警', m.activeAlerts]];
-    $('modalBody').innerHTML = '<div class="grid-2">' + rows.map(function(r){
-      return '<div class="section-card" style="margin:0"><div class="item-sub">' + esc(r[0]) + '</div>'
-        + '<div style="font-size:20px;font-weight:600;margin-top:4px">' + esc(r[1] == null ? 0 : r[1]) + '</div></div>';
-    }).join('') + '</div>';
-  }).catch(function(e){
-    $('modalBody').innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
-  });
+  closeModal();
+  $('adminPage').classList.add('active');
+  adminApi('me').then(function(res){
+    adminRole = res.user.role;
+    switchAdminTab(adminTab);
+  }).catch(function(e){ toast(e.message, 'err'); closeAdmin(); });
 }
+function closeAdmin(){ $('adminPage').classList.remove('active'); }
 function adminLogout(){
   localStorage.removeItem(ADMIN_TOKEN_KEY);
-  closeModal();
+  closeAdmin();
   toast('已退出管理员');
+}
+function switchAdminTab(t){
+  adminTab = t;
+  document.querySelectorAll('#adminTabs .admin-tab').forEach(function(b){
+    b.classList.toggle('active', b.getAttribute('data-tab') === t);
+  });
+  adminBodyHtml('<div class="loading">加载中...</div>');
+  var map = {overview: adminOverview, admins: adminAdmins, nodes: adminNodes, alerts: adminAlerts, logs: adminLogs, settings: adminSettings};
+  map[t]().catch(function(e){ adminBodyHtml('<div class="empty">' + esc(e.message) + '</div>'); });
+}
+
+/* 概览 */
+function adminOverview(){
+  return adminApi('metrics').then(function(res){
+    var m = res.metrics || {};
+    var stats = [['总登录次数', m.totalLogins], ['今日登录', m.todayLogins], ['登录成功', m.successLogins], ['登录失败', m.failLogins],
+                 ['操作日志', m.totalAudit], ['节点总数', m.nodeCount], ['在线节点', m.onlineNodes], ['活跃告警', m.activeAlerts]];
+    var h = '<div class="grid-2">' + stats.map(function(s){
+      return '<div class="section-card" style="margin:0"><div class="item-sub">' + esc(s[0]) + '</div>'
+        + '<div style="font-size:22px;font-weight:600;margin-top:4px">' + esc(s[1] == null ? 0 : s[1]) + '</div></div>';
+    }).join('') + '</div>';
+    h += '<div class="section-card" style="margin-top:14px"><div class="section-title"><span>近 7 天登录次数</span></div>';
+    (m.trend || []).forEach(function(t){ h += adminRowHtml('<span>' + esc(t.date) + '</span>', '<strong>' + esc(t.count) + '</strong>'); });
+    adminBodyHtml(h + '</div>');
+  });
+}
+
+/* 子账号 */
+function adminAdmins(){
+  return adminApi('admins').catch(function(){ return null; }).then(function(res){
+    var h = '<div class="section-card"><div class="section-title"><span>子账号</span>'
+      + (adminCan() ? '<button class="small" onclick="adminAddForm()">+ 新增</button>' : '') + '</div>';
+    if(!res){ adminBodyHtml(h + '<div class="item-sub">只有所有者可以查看子账号。</div></div>'); return; }
+    (res.list || []).forEach(function(a){
+      var acts = '';
+      if(adminCan() && a.role !== 'owner'){
+        acts += adminBtn(a.role === 'admin' ? '改为只读' : '改为管理员', "adminUpdateAdmin('" + a.id + "',{role:'" + (a.role === 'admin' ? 'viewer' : 'admin') + "'})");
+        acts += adminBtn(a.disabled ? '启用' : '禁用', "adminUpdateAdmin('" + a.id + "',{disabled:" + (a.disabled ? 'false' : 'true') + "})");
+        acts += adminBtn('删除', "adminDelAdmin('" + a.id + "','" + esc(a.username) + "')", 'danger');
+      }
+      h += adminRowHtml('<div style="font-weight:600">' + esc(a.username) + (a.disabled ? ' <span class="item-sub">（已禁用）</span>' : '') + '</div>'
+        + '<div class="item-sub">' + esc(ADMIN_ROLE_NAME[a.role] || a.role) + '</div>', acts);
+    });
+    adminBodyHtml(h + '</div>');
+  });
+}
+function adminUpdateAdmin(id, body){
+  adminApi('admins/' + id, 'POST', body).then(function(){ toast('已保存'); switchAdminTab('admins'); }).catch(function(e){ toast(e.message, 'err'); });
+}
+function adminDelAdmin(id, name){
+  openModal('确认删除', '<p style="margin:0;color:var(--muted)">确定删除子账号 ' + esc(name) + '？</p>', '删除', function(){
+    adminApi('admins/' + id, 'DELETE').then(function(){ closeModal(); toast('已删除'); switchAdminTab('admins'); })
+      .catch(function(e){ toast(e.message, 'err'); });
+  });
+  $('modalOk').className = 'danger';
+}
+function adminAddForm(){
+  openModal('新增子账号',
+    '<div class="field"><label>账号</label><input id="nUser" /></div>'
+    + '<div class="field"><label>密码（至少 6 位）</label><input id="nPass" type="password" /></div>'
+    + '<div class="field"><label>角色</label><select id="nRole"><option value="viewer">只读</option><option value="admin">管理员</option></select></div>'
+    + '<div id="aMsg" class="msg"></div>', '创建', adminCreateAdmin);
+}
+function adminCreateAdmin(){
+  var body = {username: $('nUser').value.trim(), password: $('nPass').value, role: $('nRole').value};
+  $('modalOk').disabled = true;
+  adminApi('admins', 'POST', body).then(function(){ closeModal(); toast('已创建'); switchAdminTab('admins'); })
+    .catch(function(e){ $('aMsg').textContent = e.message; $('modalOk').disabled = false; });
+}
+
+/* 节点 */
+function adminNodes(){
+  return adminApi('nodes').then(function(res){
+    var h = '<div class="section-card"><div class="section-title"><span>节点</span>'
+      + (adminCan() ? '<button class="small" onclick="adminNodeForm()">+ 新增</button>' : '') + '</div>';
+    if(!(res.list || []).length) h += '<div class="item-sub">暂无节点</div>';
+    (res.list || []).forEach(function(n){
+      var acts = '';
+      if(adminCan()){
+        acts += adminBtn(n.status === 'online' ? '设为离线' : '设为在线', "adminUpdateNode('" + n.id + "',{status:'" + (n.status === 'online' ? 'offline' : 'online') + "'})");
+        acts += adminBtn('删除', "adminDelNode('" + n.id + "')", 'danger');
+      }
+      h += adminRowHtml('<div style="font-weight:600">' + esc(n.name) + '</div>'
+        + '<div class="item-sub">' + esc(n.type) + (n.host ? ' · ' + esc(n.host) : '') + ' · ' + (n.status === 'online' ? '在线' : '离线') + '</div>', acts);
+    });
+    adminBodyHtml(h + '</div>');
+  });
+}
+function adminNodeForm(){
+  openModal('新增节点',
+    '<div class="field"><label>名称</label><input id="nName" /></div>'
+    + '<div class="field"><label>地址</label><input id="nHost" /></div>'
+    + '<div class="field"><label>类型</label><input id="nType" placeholder="edge" /></div>'
+    + '<div class="field"><label>备注</label><input id="nRemark" /></div>'
+    + '<div id="aMsg" class="msg"></div>', '创建', adminCreateNode);
+}
+function adminCreateNode(){
+  var body = {name: $('nName').value.trim(), host: $('nHost').value.trim(), type: $('nType').value.trim(), remark: $('nRemark').value.trim(), status: 'offline'};
+  adminApi('nodes', 'POST', body).then(function(){ closeModal(); toast('已新增'); switchAdminTab('nodes'); })
+    .catch(function(e){ $('aMsg').textContent = e.message; });
+}
+function adminUpdateNode(id, body){
+  adminApi('nodes/' + id, 'POST', body).then(function(){ switchAdminTab('nodes'); }).catch(function(e){ toast(e.message, 'err'); });
+}
+function adminDelNode(id){
+  if(!confirm('确定删除这个节点？')) return;
+  adminApi('nodes/' + id, 'DELETE').then(function(){ toast('已删除'); switchAdminTab('nodes'); }).catch(function(e){ toast(e.message, 'err'); });
+}
+
+/* 告警 */
+function adminAlerts(){
+  return adminApi('alerts').then(function(res){
+    var h = '<div class="section-card"><div class="section-title"><span>告警</span>'
+      + (adminCan() ? '<button class="small" onclick="adminAlertForm()">+ 新增</button>' : '') + '</div>';
+    if(!(res.list || []).length) h += '<div class="item-sub">暂无告警</div>';
+    (res.list || []).forEach(function(a){
+      var acts = '';
+      if(adminCan()){
+        if(a.status === 'active') acts += adminBtn('标记解决', "adminUpdateAlert('" + a.id + "',{status:'resolved'})");
+        acts += adminBtn('删除', "adminDelAlert('" + a.id + "')", 'danger');
+      }
+      h += adminRowHtml('<div style="font-weight:600">' + esc(a.title) + '</div>'
+        + '<div class="item-sub">' + esc(ADMIN_LEVEL_NAME[a.level] || a.level) + ' · ' + (a.status === 'active' ? '未解决' : '已解决') + ' · ' + adminFmtTime(a.created_at) + '</div>'
+        + (a.content ? '<div class="item-sub">' + esc(a.content) + '</div>' : ''), acts);
+    });
+    adminBodyHtml(h + '</div>');
+  });
+}
+function adminAlertForm(){
+  openModal('新增告警',
+    '<div class="field"><label>标题</label><input id="aTitle" /></div>'
+    + '<div class="field"><label>级别</label><select id="aLevel"><option value="info">信息</option><option value="warning">警告</option><option value="critical">严重</option></select></div>'
+    + '<div class="field"><label>内容</label><textarea id="aContent"></textarea></div>'
+    + '<div id="aMsg" class="msg"></div>', '创建', adminCreateAlert);
+}
+function adminCreateAlert(){
+  var body = {title: $('aTitle').value.trim(), level: $('aLevel').value, content: $('aContent').value.trim()};
+  adminApi('alerts', 'POST', body).then(function(){ closeModal(); toast('已新增'); switchAdminTab('alerts'); })
+    .catch(function(e){ $('aMsg').textContent = e.message; });
+}
+function adminUpdateAlert(id, body){
+  adminApi('alerts/' + id, 'POST', body).then(function(){ switchAdminTab('alerts'); }).catch(function(e){ toast(e.message, 'err'); });
+}
+function adminDelAlert(id){
+  if(!confirm('确定删除这条告警？')) return;
+  adminApi('alerts/' + id, 'DELETE').then(function(){ toast('已删除'); switchAdminTab('alerts'); }).catch(function(e){ toast(e.message, 'err'); });
+}
+
+/* 日志 */
+function adminLogs(){
+  return Promise.all([adminApi('attempts'), adminApi('audit')]).then(function(r){
+    var h = '<div class="section-card"><div class="section-title"><span>登录记录（最近 100 条）</span></div>';
+    (r[0].list || []).slice(0, 100).forEach(function(x){
+      h += adminRowHtml('<div style="font-weight:600">' + esc(x.username || '-') + ' <span class="item-sub">' + (x.ok ? '成功' : '失败') + '</span></div>'
+        + '<div class="item-sub">' + esc(x.ip || '-') + ' · ' + adminFmtTime(x.created_at) + '</div>', '');
+    });
+    h += '</div><div class="section-card"><div class="section-title"><span>操作日志（最近 100 条）</span></div>';
+    (r[1].list || []).slice(0, 100).forEach(function(x){
+      h += adminRowHtml('<div style="font-weight:600">' + esc(x.detail || x.action) + '</div>'
+        + '<div class="item-sub">' + esc(x.admin || '-') + ' · ' + adminFmtTime(x.created_at) + '</div>', '');
+    });
+    adminBodyHtml(h + '</div>');
+  });
+}
+
+/* 设置 */
+function adminSettings(){
+  return Promise.all([adminApi('settings'), adminApi('config')]).then(function(r){
+    var s = r[0].settings || {}, c = r[1].config || {};
+    window.adminCfg = c;
+    var dis = adminCan() ? '' : ' disabled';
+    var feat = c.features || {};
+    var h = '<div class="section-card"><div class="section-title"><span>系统设置</span></div>'
+      + '<div class="field"><label>站点名称</label><input id="sSiteName" value="' + esc(s.siteName) + '"' + dis + ' /></div>'
+      + '<div class="field"><label>页脚文字</label><input id="sFooter" value="' + esc(s.footer) + '"' + dis + ' /></div>'
+      + '<div class="grid-2"><div class="field"><label>会话时长（小时）</label><input id="sSession" type="number" value="' + esc(s.sessionHours) + '"' + dis + ' /></div>'
+      + '<div class="field"><label>监控间隔（秒）</label><input id="sMonitor" type="number" value="' + esc(s.monitorInterval) + '"' + dis + ' /></div></div>'
+      + (adminCan() ? '<button class="small" onclick="adminSaveSettings()">保存系统设置</button>' : '')
+      + '</div>'
+      + '<div class="section-card"><div class="section-title"><span>登录与功能开关</span></div>'
+      + '<label style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="cGithub" style="width:auto;min-height:0"' + (c.githubAuth ? ' checked' : '') + dis + ' /> 显示 GitHub 登录</label>'
+      + '<label style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="cAgent" style="width:auto;min-height:0"' + (feat.agent !== false ? ' checked' : '') + dis + ' /> 显示"智能体"</label>'
+      + '<label style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="cDevice" style="width:auto;min-height:0"' + (feat.device !== false ? ' checked' : '') + dis + ' /> 显示"设备管理"</label>'
+      + (adminCan() ? '<button class="small" onclick="adminSaveConfig()">保存功能开关</button>' : '')
+      + '</div>'
+      + '<div class="section-card"><div class="section-title"><span>修改我的密码</span></div>'
+      + '<div class="field"><input id="pwNew" type="password" placeholder="新密码（至少 6 位）" /></div>'
+      + '<button class="small" onclick="adminChangeMyPwd()">保存密码</button></div>';
+    adminBodyHtml(h);
+  });
+}
+function adminSaveSettings(){
+  var body = {siteName: $('sSiteName').value, footer: $('sFooter').value, sessionHours: Number($('sSession').value), monitorInterval: Number($('sMonitor').value)};
+  adminApi('settings', 'POST', body).then(function(){ toast('已保存'); }).catch(function(e){ toast(e.message, 'err'); });
+}
+function adminSaveConfig(){
+  var body = {favicon: (window.adminCfg && window.adminCfg.favicon) || '', githubAuth: $('cGithub').checked,
+    features: {agent: $('cAgent').checked, device: $('cDevice').checked}};
+  adminApi('config', 'POST', body).then(function(){ toast('已保存'); loadSiteConfig(); }).catch(function(e){ toast(e.message, 'err'); });
+}
+function adminChangeMyPwd(){
+  var p = $('pwNew').value;
+  if(p.length < 6){ toast('密码至少 6 位', 'err'); return; }
+  adminApi('password', 'POST', {password: p}).then(function(){ $('pwNew').value = ''; toast('密码已修改'); }).catch(function(e){ toast(e.message, 'err'); });
 }
 
 function fitCaptcha(box){
