@@ -308,8 +308,6 @@ button.icon { padding: 8px; min-width: 36px; }
 #panelAgent,#panelDevice { touch-action:pan-y; }
 .panel.active { animation:panelIn .18s ease both; }
 @keyframes panelIn { from { opacity:.78; } to { opacity:1; } }
-@keyframes panelSlideFromRight { from { opacity:.72; transform:translateX(34px); } to { opacity:1; transform:translateX(0); } }
-@keyframes panelSlideFromLeft { from { opacity:.72; transform:translateX(-34px); } to { opacity:1; transform:translateX(0); } }
 .app { width:100%; }
 .item-card { min-width:0; }
 .item-title,.item-sub { overflow-wrap:anywhere; }
@@ -330,7 +328,7 @@ button.icon { padding: 8px; min-width: 36px; }
   .topbar { padding:9px 2px 13px; border-radius:0; gap:8px; position:sticky; top:0; z-index:18; background:var(--bg); }
   .topbar h1 { font-size:16px; max-width:40vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .topbar .right { gap:6px; }
-  
+
   .topbar button { padding:9px 10px; font-size:12px; }
   #mainTabs { top:54px; height:40px; margin-bottom:12px; }
   #mainTabs .segmented-item { min-height:39px; font-size:13px; }
@@ -341,7 +339,7 @@ button.icon { padding: 8px; min-width: 36px; }
   .card-list { gap:10px; }
   .item-card { padding:15px; border-radius:8px; }
   .item-head { gap:10px; }
-  
+
   .section-card { padding:15px; border-radius:8px; box-shadow:none; }
   .grid-2 { grid-template-columns:1fr; gap:0; }
   .inline-row { gap:7px; }
@@ -361,6 +359,17 @@ button.icon { padding: 8px; min-width: 36px; }
 @media (min-width:600px) { .app { max-width:760px; padding-bottom:32px; } #mainTabs { max-width:760px; } }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
 
+/* 横向滑动切换：两个面板并排放在一个横向轨道里，轨道跟随手指移动 */
+.panel-view { overflow: hidden; touch-action: pan-y; width: 100%; }
+.panel-track {
+  display: flex; width: 200%;
+  transition: transform .28s cubic-bezier(.22,.75,.25,1);
+  will-change: transform;
+}
+.panel-track > .panel {
+  display: block !important; width: 50%; flex: none; min-width: 0;
+  animation: none !important;
+}
 </style>
 </head>
 <body>
@@ -433,33 +442,37 @@ button.icon { padding: 8px; min-width: 36px; }
     <div id="tabAgent" class="segmented-item active" onclick="switchPanel('agent')">智能体</div>
     <div id="tabDevice" class="segmented-item" onclick="switchPanel('device')">设备管理</div>
   </div>
-  <div id="panelAgent" class="panel active">
-    <div class="toolbar">
-      <div class="search-wrap"><input id="agentSearch" placeholder="搜索智能体名称..." oninput="scheduleAgentSearch()" /></div>
-      <button class="small create-btn" onclick="openCreate()">+ 新建</button>
-      <span class="stats" id="agentStats"></span>
-    </div>
-    <div id="agentList"><div class="loading">加载智能体中...</div></div>
-  </div>
-  <div id="panelDevice" class="panel">
-    <div class="section-card">
-      <div class="section-title">
-        <span>绑定新设备</span>
-        <button class="ghost small" onclick="loadDevices()">刷新状态</button>
-      </div>
-      <div class="field">
-        <label>所属智能体</label>
-        <select id="agentSel" onchange="loadDevices()"></select>
-      </div>
-      <div class="field" style="margin-bottom:0">
-        <label>设备验证码（屏幕显示的 6 位码）</label>
-        <div class="inline-row">
-          <input id="devCode" inputmode="numeric" maxlength="6" placeholder="输入 6 位验证码" />
-          <button style="flex:none;padding:0 22px" onclick="bindDevice()">绑定</button>
+  <div class="panel-view" id="panelView">
+    <div class="panel-track" id="panelTrack">
+      <div id="panelAgent" class="panel active">
+        <div class="toolbar">
+          <div class="search-wrap"><input id="agentSearch" placeholder="搜索智能体名称..." oninput="scheduleAgentSearch()" /></div>
+          <button class="small create-btn" onclick="openCreate()">+ 新建</button>
+          <span class="stats" id="agentStats"></span>
         </div>
+        <div id="agentList"><div class="loading">加载智能体中...</div></div>
+      </div>
+      <div id="panelDevice" class="panel">
+        <div class="section-card">
+          <div class="section-title">
+            <span>绑定新设备</span>
+            <button class="ghost small" onclick="loadDevices()">刷新状态</button>
+          </div>
+          <div class="field">
+            <label>所属智能体</label>
+            <select id="agentSel" onchange="loadDevices()"></select>
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <label>设备验证码（屏幕显示的 6 位码）</label>
+            <div class="inline-row">
+              <input id="devCode" inputmode="numeric" maxlength="6" placeholder="输入 6 位验证码" />
+              <button style="flex:none;padding:0 22px" onclick="bindDevice()">绑定</button>
+            </div>
+          </div>
+        </div>
+        <div id="devList"><div class="empty">请先选择智能体</div></div>
       </div>
     </div>
-    <div id="devList"><div class="empty">请先选择智能体</div></div>
   </div>
 </div>
 <div id="toast" class="toast"></div>
@@ -665,55 +678,67 @@ function showApp(){
   loadAgents();
 }
 
-var panelDirection = 'next';
-function switchPanel(name){
-  var oldName = $('panelDevice').classList.contains('active') ? 'device' : 'agent';
-  if(oldName === name) return;
-  panelDirection = name === 'device' ? 'next' : 'prev';
-  var nextPanel = name === 'agent' ? $('panelAgent') : $('panelDevice');
-  $('panelAgent').classList.toggle('active', name === 'agent');
-  $('panelDevice').classList.toggle('active', name === 'device');
-  $('tabAgent').classList.toggle('active', name === 'agent');
-  $('tabDevice').classList.toggle('active', name === 'device');
-  $('mainSlider').className = 'segmented-bg' + (name === 'device' ? ' right' : '');
-  $('mainSlider').style.transform = '';
-  nextPanel.style.animation = (name === 'device' ? 'panelSlideFromRight' : 'panelSlideFromLeft') + ' .28s cubic-bezier(.22,.75,.25,1) both';
-  setTimeout(function(){ nextPanel.style.animation = ''; }, 300);
+/* ---------- 主面板切换：点击标签 或 横向滑动 ---------- */
+var panelIndex = 0;
+var panelView = $('panelView'), panelTrack = $('panelTrack');
+
+function setPanel(i){
+  panelIndex = Math.max(0, Math.min(1, i));
+  panelTrack.style.transition = '';
+  panelTrack.style.transform = 'translate3d(' + (-panelIndex * 50) + '%,0,0)';
+  $('panelAgent').classList.toggle('active', panelIndex === 0);
+  $('panelDevice').classList.toggle('active', panelIndex === 1);
+  $('tabAgent').classList.toggle('active', panelIndex === 0);
+  $('tabDevice').classList.toggle('active', panelIndex === 1);
+  $('mainSlider').className = 'segmented-bg' + (panelIndex === 1 ? ' right' : '');
 }
-// Swipe horizontally across the content to move between the two main sections.
-(function bindPanelSwipe(){
-  var startX = 0, startY = 0, tracking = false, activeName = 'agent';
-  var slider = $('mainSlider');
-  function visiblePanel(){ return $('panelDevice').classList.contains('active') ? 'device' : 'agent'; }
-  ['panelAgent','panelDevice'].forEach(function(id){
-    var el = $(id);
-    el.addEventListener('touchstart', function(e){
-      if(!e.touches || e.touches.length !== 1) return;
-      startX = e.touches[0].clientX; startY = e.touches[0].clientY;
-      activeName = visiblePanel(); tracking = true;
-      slider.style.transition = 'none';
-    }, {passive:true});
-    el.addEventListener('touchmove', function(e){
-      if(!tracking || !e.touches || e.touches.length !== 1) return;
-      var dx = e.touches[0].clientX - startX;
-      var dy = e.touches[0].clientY - startY;
-      if(Math.abs(dy) > Math.abs(dx) * 1.15) { tracking = false; slider.style.transition = ''; return; }
-      var progress = activeName === 'agent' ? Math.max(0, Math.min(1, -dx / Math.max(1, el.clientWidth))) : Math.max(0, Math.min(1, 1 + dx / Math.max(1, el.clientWidth)));
-      slider.style.transform = 'translateX(' + (progress * 100) + '%)';
-    }, {passive:true});
-    el.addEventListener('touchend', function(e){
-      if(!tracking) { slider.style.transition = ''; return; }
-      tracking = false; slider.style.transition = '';
-      var endX = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : startX;
-      var dx = endX - startX;
-      if(Math.abs(dx) > 55 && Math.abs(dx) > Math.abs((e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientY : startY) - startY)) {
-        if(dx < 0 && activeName === 'agent' && $('tabDevice').style.display !== 'none') switchPanel('device');
-        else if(dx > 0 && activeName === 'device' && $('tabAgent').style.display !== 'none') switchPanel('agent');
-        else slider.style.transform = '';
-      } else slider.style.transform = '';
-    }, {passive:true});
-    el.addEventListener('touchcancel', function(){ tracking=false; slider.style.transition=''; slider.style.transform=''; }, {passive:true});
-  });
+
+function switchPanel(name){
+  if(name === 'device' && $('tabDevice').style.display === 'none') return;
+  if(name === 'agent' && $('tabAgent').style.display === 'none') return;
+  setPanel(name === 'device' ? 1 : 0);
+}
+
+(function bindSwipe(){
+  var sx = 0, sy = 0, dx = 0, dir = null;
+
+  panelView.addEventListener('touchstart', function(e){
+    if(e.touches.length !== 1) return;
+    sx = e.touches[0].clientX;
+    sy = e.touches[0].clientY;
+    dx = 0; dir = null;
+  }, {passive:true});
+
+  panelView.addEventListener('touchmove', function(e){
+    if(e.touches.length !== 1) return;
+    var x = e.touches[0].clientX - sx;
+    var y = e.touches[0].clientY - sy;
+    if(dir === null){
+      if(Math.abs(x) < 8 && Math.abs(y) < 8) return;
+      dir = Math.abs(x) > Math.abs(y) ? 'x' : 'y';
+      if(dir === 'x') panelTrack.style.transition = 'none';
+    }
+    if(dir !== 'x') return;
+    // 到边缘时加阻尼：第一页不能再往右拖，第二页不能再往左拖
+    if((panelIndex === 0 && x > 0) || (panelIndex === 1 && x < 0)) x *= 0.3;
+    dx = x;
+    var w = panelView.clientWidth || 1;
+    panelTrack.style.transform = 'translate3d(' + (-panelIndex * 50 + (x / w) * 50) + '%,0,0)';
+  }, {passive:true});
+
+  function end(){
+    var wasX = dir === 'x';
+    dir = null;
+    if(!wasX){ panelTrack.style.transition = ''; return; }
+    var w = panelView.clientWidth || 1;
+    var target = panelIndex;
+    if(Math.abs(dx) > Math.min(60, w * 0.2)) target += dx < 0 ? 1 : -1;
+    if(target === 1 && $('tabDevice').style.display === 'none') target = 0;
+    if(target === 0 && $('tabAgent').style.display === 'none') target = 1;
+    setPanel(target);
+  }
+  panelView.addEventListener('touchend', end, {passive:true});
+  panelView.addEventListener('touchcancel', end, {passive:true});
 })();
 
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
