@@ -2,7 +2,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
 <title>AI 控制台</title>
 <link id="faviconLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9IjY0IiBmaWxsPSIjMWE1NmRiIi8+PHBhdGggZD0iTTE1MCAxNTBoMjEydjQ0SDE1MHpNMTUwIDIzNGgyMTJ2NDRIMTUwek0xNTAgMzE4aDE0MHY0NEgxNTB6IiBmaWxsPSIjZmZmIi8+PC9zdmc+" />
 <style>
@@ -288,6 +289,62 @@ button.icon { padding: 8px; min-width: 36px; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .copy-btn { font-size: 11px; padding: 2px 8px; opacity: 0.7; }
 .copy-btn:hover { opacity: 1; }
+
+/* Mobile-first refinements */
+#mainTabs { position:sticky; top:8px; z-index:20; box-shadow:var(--shadow); background:var(--input-bg); }
+#mainTabs .segmented-item { min-height:42px; display:flex; align-items:center; justify-content:center; }
+.app { width:100%; }
+.item-card { min-width:0; }
+.item-title,.item-sub { overflow-wrap:anywhere; }
+.item-actions button { min-width:0; white-space:nowrap; }
+.tts-preview { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:12px; margin:-2px 0 16px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--input-bg); }
+.tts-preview-copy { flex:1; min-width:140px; }
+.tts-preview-copy strong { display:block; font-size:13px; }
+.tts-preview-copy small { display:block; color:var(--muted); font-size:11px; margin-top:2px; }
+.tts-preview button { min-width:104px; }
+.tts-preview button:disabled { opacity:.5; }
+#ttsPreviewAudio { display:none; }
+@media (max-width:599px) {
+  body { font-size:14px; }
+  .auth-wrap { min-height:100svh; padding:18px 14px calc(18px + env(safe-area-inset-bottom)); }
+  .auth-card { padding:26px 18px; border-radius:20px; }
+  .auth-header h2 { font-size:23px; }
+  .app { max-width:none; padding:10px 12px calc(92px + env(safe-area-inset-bottom)); }
+  .topbar { padding:12px 13px; border-radius:15px; gap:8px; position:sticky; top:0; z-index:18; }
+  .topbar h1 { font-size:16px; max-width:40vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .topbar .right { gap:6px; }
+  .user-pill { max-width:82px; padding:5px 8px; }
+  .topbar button { padding:9px 10px; font-size:12px; }
+  #mainTabs { position:fixed; left:10px; right:10px; bottom:calc(8px + env(safe-area-inset-bottom)); top:auto; margin:0; padding:5px; border:1px solid var(--line); border-radius:17px; background:var(--card); box-shadow:0 8px 30px rgba(15,23,42,.16); backdrop-filter:blur(16px); }
+  #mainTabs .segmented-item { min-height:46px; font-size:14px; }
+  .toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:7px; align-items:center; }
+  .toolbar input { min-width:0; grid-column:1 / -1; }
+  .toolbar button { min-height:42px; }
+  .stats { margin-left:0; text-align:right; }
+  .card-list { gap:10px; }
+  .item-card { padding:15px; border-radius:16px; }
+  .item-head { gap:10px; }
+  .item-actions { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .item-actions button { min-height:42px; font-size:13px; }
+  .section-card { padding:15px; border-radius:16px; }
+  .grid-2 { grid-template-columns:1fr; gap:0; }
+  .inline-row { gap:7px; }
+  .inline-row input { min-width:0; }
+  .inline-row button { min-width:92px; padding-left:10px!important; padding-right:10px!important; }
+  .modal { max-height:calc(92svh - env(safe-area-inset-bottom)); padding:22px 17px calc(22px + env(safe-area-inset-bottom)); overscroll-behavior:contain; }
+  .modal .foot { position:sticky; bottom:-22px; padding:12px 0 0; background:var(--card); }
+  .modal .foot button { min-height:46px; }
+  input,select,textarea { font-size:16px; min-height:46px; }
+  textarea { min-height:110px; }
+  .cap-box { width:108px; height:46px; }
+  .tts-preview { align-items:stretch; }
+  .tts-preview-copy { flex-basis:100%; }
+  .tts-preview button { flex:1; min-height:44px; }
+  .toast { top:calc(10px + env(safe-area-inset-top)); max-width:calc(100vw - 28px); }
+}
+@media (min-width:600px) { .app { max-width:760px; padding-bottom:48px; } #mainTabs { position:relative; top:auto; } }
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
+
 </style>
 </head>
 <body>
@@ -393,6 +450,7 @@ button.icon { padding: 8px; min-width: 36px; }
   </div>
 </div>
 <div id="toast" class="toast"></div>
+<audio id="ttsPreviewAudio" preload="none"></audio>
 <div id="mask" class="mask" onclick="if(event.target===this)closeModal()">
   <div class="modal">
     <div class="modal-handle"></div>
@@ -617,7 +675,7 @@ function switchPanel(name){
   $('tabDevice').classList.toggle('active', name === 'device');
   $('mainSlider').className = 'segmented-bg' + (name === 'device' ? ' right' : '');
 }
-function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&','<':'<','>':'>','"':'"',"'":'&#39;'}[c]; }); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
 function extractVoices(data){
   var out = [], seen = {};
@@ -627,7 +685,15 @@ function extractVoices(data){
     if(!id) return;
     var key = String(id) + '_' + (lang || '');
     if(seen[key]) return; seen[key] = 1;
-    out.push({id: String(id), name: v.name || v.alias || v.voice_name || v.speaker || String(id), lang: lang || ''});
+    var demo = v.voiceDemo || v.voice_demo || v.demoUrl || v.demo_url || v.audioUrl || v.audio_url || v.sampleUrl || v.sample_url || v.previewUrl || v.preview_url || '';
+    out.push({
+      id: String(id),
+      name: v.name || v.alias || v.voice_name || v.speaker || String(id),
+      lang: lang || v.lang || v.language || '',
+      previewUrl: typeof demo === 'string' ? demo : '',
+      isClone: !!(v.isClone || v.is_clone),
+      raw: v
+    });
   }
   function walk(n, lang){
     if(!n || typeof n !== 'object') return;
@@ -703,7 +769,7 @@ function openModal(title, bodyHtml, okText, action){
   modalAction = action;
   $('mask').classList.add('active');
 }
-function closeModal(){ $('mask').classList.remove('active'); modalAction = null; }
+function closeModal(){ var audio=$('ttsPreviewAudio'); if(audio){audio.pause();audio.currentTime=0;} var btn=$('ttsPreviewBtn'); if(btn){btn.disabled=false;btn.textContent='▶ 试听音色';} $('mask').classList.remove('active'); modalAction = null; }
 function modalSubmit(){ if(modalAction) modalAction(); }
 
 function openCreate(){
@@ -770,8 +836,9 @@ function openConfig(id){
     var body = ''
       + '<div class="grid-2">'
       + '<div class="field"><label>语言</label><select id="cLang" onchange="filterVoices()">' + langOpts + '</select></div>'
-      + '<div class="field"><label>音色</label><select id="cVoice"><option value="">默认</option>' + voiceOpts + '</select></div>'
+      + '<div class="field"><label>音色</label><select id="cVoice" onchange="updateTtsPreviewState()"><option value="">默认</option>' + voiceOpts + '</select></div>'
       + '</div>'
+      + '<div class="tts-preview"><div class="tts-preview-copy"><strong>音色试听</strong><small id="ttsPreviewHint">选择音色后试听平台提供的样音</small></div><button type="button" class="ghost" id="ttsPreviewBtn" onclick="previewSelectedVoice()">▶ 试听音色</button></div>'
       + '<div class="field"><label>角色设定（提示词）</label><textarea id="cChar" placeholder="描述智能体的性格、身份、说话风格...">' + esc(agent.character || '') + '</textarea></div>'
       + '<div class="grid-2">'
       + '<div class="field"><label>识别速度</label><select id="cAsr">' + speedOpts(curAsr) + '</select></div>'
@@ -815,6 +882,55 @@ function openConfig(id){
   }).catch(function(e){ $('modalBody').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
 }
 
+var activeTtsPreviewUrl = '';
+function selectedVoiceMeta(){
+  if(!cfgResources || !$('cVoice')) return null;
+  var id = $('cVoice').value;
+  for(var i = 0; i < cfgResources.voices.length; i++){
+    if(String(cfgResources.voices[i].id) === String(id)) return cfgResources.voices[i];
+  }
+  return null;
+}
+function updateTtsPreviewState(){
+  var voice = selectedVoiceMeta(), btn = $('ttsPreviewBtn'), hint = $('ttsPreviewHint');
+  if(!btn || !hint) return;
+  if(voice && voice.previewUrl){
+    btn.disabled = false;
+    hint.textContent = '平台提供的音色样音；试听不会保存配置';
+  } else {
+    btn.disabled = true;
+    hint.textContent = voice ? '这个音色暂未由接口提供试听音频' : '请选择一个音色';
+  }
+}
+function previewSelectedVoice(){
+  var voice = selectedVoiceMeta(), audio = $('ttsPreviewAudio'), btn = $('ttsPreviewBtn');
+  if(!voice || !voice.previewUrl || !audio){ toast('该音色暂未提供试听音频', 'err'); return; }
+  if(activeTtsPreviewUrl === voice.previewUrl && !audio.paused){
+    audio.pause();
+    if(btn) btn.textContent = '▶ 继续试听';
+    return;
+  }
+  audio.pause(); audio.currentTime = 0;
+  activeTtsPreviewUrl = voice.previewUrl;
+  audio.src = voice.previewUrl;
+  if(btn){ btn.disabled = true; btn.textContent = '加载中…'; }
+  var playPromise = audio.play();
+  if(playPromise && typeof playPromise.then === 'function'){
+    playPromise.then(function(){
+      if(btn){ btn.disabled = false; btn.textContent = 'Ⅱ 暂停试听'; }
+    }).catch(function(){
+      if(btn){ btn.disabled = false; btn.textContent = '▶ 试听音色'; }
+      toast('音频播放失败，请检查网络后重试', 'err');
+    });
+  }
+}
+(function bindTtsPreviewEvents(){
+  var audio = $('ttsPreviewAudio');
+  if(!audio) return;
+  audio.addEventListener('ended', function(){ var b=$('ttsPreviewBtn'); if(b){b.disabled=false;b.textContent='▶ 试听音色';} });
+  audio.addEventListener('pause', function(){ var b=$('ttsPreviewBtn'); if(b && audio.currentTime>0 && !audio.ended){b.disabled=false;b.textContent='▶ 继续试听';} });
+  audio.addEventListener('error', function(){ var b=$('ttsPreviewBtn'); if(b){b.disabled=false;b.textContent='▶ 试听音色';} });
+})();
 function filterVoices(){
   if(!cfgResources || !$('cVoice')) return;
   var lang = $('cLang').value;
@@ -822,6 +938,7 @@ function filterVoices(){
   var cur = $('cVoice').value;
   $('cVoice').innerHTML = '<option value="">默认</option>' + list.map(function(v){ return '<option value="' + esc(v.id) + '">' + esc(v.name) + '</option>'; }).join('');
   if(cur) $('cVoice').value = cur;
+  updateTtsPreviewState();
 }
 
 function fillAgentSel(){
