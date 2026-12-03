@@ -8,10 +8,10 @@
 <link id="faviconLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9IjY0IiBmaWxsPSIjMWE1NmRiIi8+PHBhdGggZD0iTTE1MCAxNTBoMjEydjQ0SDE1MHpNMTUwIDIzNGgyMTJ2NDRIMTUwek0xNTAgMzE4aDE0MHY0NEgxNTB6IiBmaWxsPSIjZmZmIi8+PC9zdmc+" />
 <style>
 :root {
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
-  --primary-soft: rgba(79, 70, 229, 0.12);
-  --bg: #f8fafc;
+  --primary: #52796f;
+  --primary-hover: #45685f;
+  --primary-soft: rgba(82, 121, 111, 0.10);
+  --bg: #f7f8f7;
   --card: #ffffff;
   --text: #0f172a;
   --muted: #64748b;
@@ -34,7 +34,7 @@ body.dark {
   --line: #334155;
   --input-bg: #1e293b;
   --shadow: 0 4px 20px rgba(0,0,0,0.3);
-  --primary-soft: rgba(99, 102, 241, 0.2);
+  --primary-soft: rgba(82, 121, 111, 0.16);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body {
@@ -52,9 +52,9 @@ body {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: linear-gradient(135deg, #f8fafc 0%, #e0e7ff 100%);
+  background: var(--bg);
 }
-body.dark .auth-wrap { background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); }
+body.dark .auth-wrap { background: var(--bg); }
 .auth-card {
   width: 100%;
   max-width: 420px;
@@ -115,7 +115,7 @@ input, select, textarea {
 }
 input:focus, select:focus, textarea:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
+  box-shadow: none;
 }
 textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 .inline-row { display: flex; gap: 8px; align-items: stretch; }
@@ -191,7 +191,7 @@ button.icon { padding: 8px; min-width: 36px; }
   padding: 18px;
   transition: border-color 0.2s, transform 0.15s, box-shadow 0.15s;
 }
-.item-card:hover { border-color: var(--primary); transform: translateY(-1px); box-shadow: 0 8px 25px rgba(0,0,0,0.08); }
+.item-card:hover { border-color: var(--line); transform: none; box-shadow: var(--shadow); }
 .item-head {
   display: flex; justify-content: space-between; align-items: flex-start;
   margin-bottom: 14px;
@@ -290,9 +290,25 @@ button.icon { padding: 8px; min-width: 36px; }
 .copy-btn { font-size: 11px; padding: 2px 8px; opacity: 0.7; }
 .copy-btn:hover { opacity: 1; }
 
-/* Mobile-first refinements */
-#mainTabs { position:sticky; top:8px; z-index:20; box-shadow:var(--shadow); background:var(--input-bg); }
-#mainTabs .segmented-item { min-height:42px; display:flex; align-items:center; justify-content:center; }
+/* Quiet navigation: labels with a slim moving underline */
+#mainTabs {
+  position:fixed; left:0; right:0; bottom:0; z-index:30;
+  display:flex; margin:0; padding:0 12px env(safe-area-inset-bottom);
+  height:48px; border:0; border-top:1px solid var(--line); border-radius:0;
+  background:var(--bg); box-shadow:none;
+}
+#mainTabs .segmented-item {
+  min-height:42px; display:flex; align-items:center; justify-content:center;
+  border-radius:0; background:transparent; font-size:13px;
+}
+#mainTabs .segmented-bg {
+  top:auto; bottom:0; height:2px; width:calc(50% - 12px); left:12px;
+  border-radius:0; background:var(--primary); box-shadow:none;
+  transition:transform .28s cubic-bezier(.22,.75,.25,1);
+}
+#panelAgent,#panelDevice { touch-action:pan-y; }
+.panel.active { animation:panelIn .18s ease both; }
+@keyframes panelIn { from { opacity:.78; } to { opacity:1; } }
 .app { width:100%; }
 .item-card { min-width:0; }
 .item-title,.item-sub { overflow-wrap:anywhere; }
@@ -309,14 +325,14 @@ button.icon { padding: 8px; min-width: 36px; }
   .auth-wrap { min-height:100svh; padding:18px 14px calc(18px + env(safe-area-inset-bottom)); }
   .auth-card { padding:26px 18px; border-radius:20px; }
   .auth-header h2 { font-size:23px; }
-  .app { max-width:none; padding:10px 12px calc(92px + env(safe-area-inset-bottom)); }
+  .app { max-width:none; padding:10px 12px calc(62px + env(safe-area-inset-bottom)); }
   .topbar { padding:12px 13px; border-radius:15px; gap:8px; position:sticky; top:0; z-index:18; }
   .topbar h1 { font-size:16px; max-width:40vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .topbar .right { gap:6px; }
   .user-pill { max-width:82px; padding:5px 8px; }
   .topbar button { padding:9px 10px; font-size:12px; }
-  #mainTabs { position:fixed; left:10px; right:10px; bottom:calc(8px + env(safe-area-inset-bottom)); top:auto; margin:0; padding:5px; border:1px solid var(--line); border-radius:17px; background:var(--card); box-shadow:0 8px 30px rgba(15,23,42,.16); backdrop-filter:blur(16px); }
-  #mainTabs .segmented-item { min-height:46px; font-size:14px; }
+  #mainTabs { left:0; right:0; bottom:0; height:48px; padding-bottom:env(safe-area-inset-bottom); }
+  #mainTabs .segmented-item { min-height:42px; font-size:13px; }
   .toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:7px; align-items:center; }
   .toolbar input { min-width:0; grid-column:1 / -1; }
   .toolbar button { min-height:42px; }
@@ -342,7 +358,7 @@ button.icon { padding: 8px; min-width: 36px; }
   .tts-preview button { flex:1; min-height:44px; }
   .toast { top:calc(10px + env(safe-area-inset-top)); max-width:calc(100vw - 28px); }
 }
-@media (min-width:600px) { .app { max-width:760px; padding-bottom:48px; } #mainTabs { position:relative; top:auto; } }
+@media (min-width:600px) { .app { max-width:760px; padding-bottom:64px; } #mainTabs { max-width:760px; left:50%; right:auto; width:100%; transform:translateX(-50%); } }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
 
 </style>
@@ -410,7 +426,6 @@ button.icon { padding: 8px; min-width: 36px; }
     <h1 id="appTitle">AI 控制台</h1>
     <div class="right">
       <span class="user-pill" id="who">加载中</span>
-      <button class="ghost small icon" onclick="toggleTheme()" title="切换主题" id="themeBtn">🌙</button>
       <button class="ghost small" onclick="doLogout()">退出</button>
     </div>
   </div>
@@ -502,19 +517,6 @@ function api(path, method, body, skipAuth){
     });
 }
 
-function toggleTheme(){
-  document.body.classList.toggle('dark');
-  var isDark = document.body.classList.contains('dark');
-  localStorage.setItem('theme', isDark ? 'dark' : 'light');
-  $('themeBtn').textContent = isDark ? '☀️' : '🌙';
-}
-function initTheme(){
-  var saved = localStorage.getItem('theme');
-  if(saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)){
-    document.body.classList.add('dark');
-    $('themeBtn').textContent = '☀️';
-  }
-}
 
 var SITE_CONFIG = { favicon:'', githubAuth:true, features:{agent:true,device:true} };
 var DEFAULT_FAVICON = $('faviconLink') ? $('faviconLink').href : '';
@@ -674,7 +676,44 @@ function switchPanel(name){
   $('tabAgent').classList.toggle('active', name === 'agent');
   $('tabDevice').classList.toggle('active', name === 'device');
   $('mainSlider').className = 'segmented-bg' + (name === 'device' ? ' right' : '');
+  $('mainSlider').style.transform = '';
 }
+// Swipe horizontally across the content to move between the two main sections.
+(function bindPanelSwipe(){
+  var startX = 0, startY = 0, tracking = false, activeName = 'agent';
+  var slider = $('mainSlider');
+  function visiblePanel(){ return $('panelDevice').classList.contains('active') ? 'device' : 'agent'; }
+  ['panelAgent','panelDevice'].forEach(function(id){
+    var el = $(id);
+    el.addEventListener('touchstart', function(e){
+      if(!e.touches || e.touches.length !== 1) return;
+      startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+      activeName = visiblePanel(); tracking = true;
+      slider.style.transition = 'none';
+    }, {passive:true});
+    el.addEventListener('touchmove', function(e){
+      if(!tracking || !e.touches || e.touches.length !== 1) return;
+      var dx = e.touches[0].clientX - startX;
+      var dy = e.touches[0].clientY - startY;
+      if(Math.abs(dy) > Math.abs(dx) * 1.15) { tracking = false; slider.style.transition = ''; return; }
+      var progress = activeName === 'agent' ? Math.max(0, Math.min(1, dx / Math.max(1, el.clientWidth))) : Math.max(0, Math.min(1, 1 + dx / Math.max(1, el.clientWidth)));
+      slider.style.transform = 'translateX(' + (progress * 100) + '%)';
+    }, {passive:true});
+    el.addEventListener('touchend', function(e){
+      if(!tracking) { slider.style.transition = ''; return; }
+      tracking = false; slider.style.transition = '';
+      var endX = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : startX;
+      var dx = endX - startX;
+      if(Math.abs(dx) > 55 && Math.abs(dx) > Math.abs((e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientY : startY) - startY)) {
+        if(dx < 0 && activeName === 'agent' && $('tabDevice').style.display !== 'none') switchPanel('device');
+        else if(dx > 0 && activeName === 'device' && $('tabAgent').style.display !== 'none') switchPanel('agent');
+        else slider.style.transform = '';
+      } else slider.style.transform = '';
+    }, {passive:true});
+    el.addEventListener('touchcancel', function(){ tracking=false; slider.style.transition=''; slider.style.transform=''; }, {passive:true});
+  });
+})();
+
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
 function extractVoices(data){
@@ -998,7 +1037,6 @@ function unbindDev(aid, deviceId){
 }
 
 (function init(){
-  initTheme();
   loadSiteConfig();
   try {
     var code = new URLSearchParams(location.search).get('code');
