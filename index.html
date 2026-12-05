@@ -1232,7 +1232,7 @@ function delAgent(id){
 
 var cfgResources = null;
 function openConfig(id){
-  openModal('智能体配置', '<div class="loading">加载配置中...</div>', '保存配置', function(){});
+  openModal('智能体配置', '<div class="loading">配置正在加载，给我等着</div>', '保存配置', function(){});
   Promise.all([
     api('/agents/' + encodeURIComponent(id)),
     api('/user/tts-list').catch(function(){ return api('/roles/tts-list').catch(function(){ return {}; }); })
@@ -1258,7 +1258,7 @@ function openConfig(id){
       + '<div class="field"><label>语言</label><select id="cLang" onchange="filterVoices()">' + langOpts + '</select></div>'
       + '<div class="field"><label>音色</label><select id="cVoice" onchange="updateTtsPreviewState()"><option value="">默认</option>' + voiceOpts + '</select></div>'
       + '</div>'
-      + '<div class="tts-preview"><div class="tts-preview-copy"><strong>音色试听</strong><small id="ttsPreviewHint">选择音色后试听平台提供的样音</small></div><button type="button" class="ghost" id="ttsPreviewBtn" onclick="previewSelectedVoice()">▶ 试听音色</button></div>'
+      + '<div class="tts-preview"><div class="tts-preview-copy"><strong>音色试听</strong><small id="ttsPreviewHint">选择音色后试听样音</small></div><button type="button" class="ghost" id="ttsPreviewBtn" onclick="previewSelectedVoice()">▶ 试听音色</button></div>'
       + '<div class="field"><label>角色设定（提示词）</label><textarea id="cChar" placeholder="描述智能体的性格、身份、说话风格...">' + esc(agent.character || '') + '</textarea></div>'
       + '<div class="grid-2">'
       + '<div class="field"><label>识别速度</label><select id="cAsr">' + speedOpts(curAsr) + '</select></div>'
@@ -1316,7 +1316,7 @@ function updateTtsPreviewState(){
   if(!btn || !hint) return;
   if(voice && voice.previewUrl){
     btn.disabled = false;
-    hint.textContent = '平台提供的音色样音；试听不会保存配置';
+    hint.textContent = '请不要对试听样音进行资源嗅探下载';
   } else {
     btn.disabled = true;
     hint.textContent = voice ? '这个音色暂未由接口提供试听音频' : '请选择一个音色';
