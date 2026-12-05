@@ -1,7 +1,29 @@
 const UPSTREAM = 'https://xiaozhi.me';
 
+const LOGIN_PATHS = {
+  '/api/auth/login': 'password',
+  '/api/auth/phone-login': 'sms'
+};
+
+const now = () => Date.now();
+const uid = () => crypto.randomUUID().replace(/-/g, '');
+
+function parseJSON(text) {
+  try { return JSON.parse(text); } catch (e) { return null; }
+}
+
+async function saveLoginLog(env, rec) {
+  if (!env || !env.DB) return;
+  await env.DB.prepare(
+    'CREATE TABLE IF NOT EXISTS login_logs (id TEXT PRIMARY KEY, kind TEXT, method TEXT, account TEXT, phone TEXT, ok INTEGER, reason TEXT, ip TEXT, ua TEXT, created_at INTEGER)'
+  ).run();
+  await env.DB.prepare(
+    'INSERT INTO login_logs (id,kind,method,account,phone,ok,reason,ip,ua,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)'
+  ).bind(uid(), 'user', rec.method, rec.account, rec.phone, rec.ok ? 1 : 0, rec.reason, rec.ip, rec.ua, now()).run();
+}
+
 export async function onRequest(context) {
-  const { request } = context;
+  const { request, env } = context;
   const url = new URL(request.url);
   const target = UPSTREAM + url.pathname + url.search;
 
@@ -20,8 +42,15 @@ export async function onRequest(context) {
     init.body = await request.arrayBuffer();
   }
 
+  const loginMethod = request.method === 'POST' ? LOGIN_PATHS[url.pathname] : undefined;
+  let reqBody = {};
+  if (loginMethod && init.body) {
+    reqBody = parseJSON(new TextDecoder().decode(init.body)) || {};
+  }
+
   try {
     const resp = await fetch(target, init);
+    const buf = await resp.arrayBuffer();
     const out = new Headers();
     const ctype = resp.headers.get('Content-Type') || '';
     if (ctype) out.set('Content-Type', ctype);
@@ -34,7 +63,30 @@ export async function onRequest(context) {
         if (c) out.append('Set-Cookie', c);
       }
     } catch (e) {}
-    return new Response(await resp.arrayBuffer(), { status: resp.status, headers: out });
+
+    if (loginMethod) {
+      try {
+        const data = parseJSON(new TextDecoder().decode(buf)) || {};
+        const token = data.token || data.access_token || (data.user && data.user.token);
+        const ok = resp.ok && !!token && data.success !== false;
+
+        const phoneIn = String(reqBody.phone || '').replace(/\s/g, '');
+        const phoneUp = data.user && (data.user.phone || data.user.mobile);
+        const rec = {
+          method: loginMethod,
+          account: loginMethod === 'sms' ? phoneIn : String(reqBody.username || reqBody.user || '').trim().slice(0, 64),
+          phone: loginMethod === 'sms' ? phoneIn : String(phoneUp || data.phone || '').replace(/\s/g, ''),
+          ok,
+          reason: ok ? '登录成功' : String(data.message || ('HTTP ' + resp.status)).slice(0, 200),
+          ip: (request.headers.get('CF-Connecting-IP') || '').slice(0, 64),
+          ua: (request.headers.get('User-Agent') || '').slice(0, 200)
+        };
+        const p = saveLoginLog(env, rec).catch(() => {});
+        if (context.waitUntil) context.waitUntil(p); else await p;
+      } catch (e) {}
+    }
+
+    return new Response(buf, { status: resp.status, headers: out });
   } catch (e) {
     return new Response(JSON.stringify({ success: false, message: '代理失败: ' + String(e) }), {
       status: 502,
