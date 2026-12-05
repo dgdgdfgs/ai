@@ -1,5 +1,5 @@
-const PBKDF2_ITER = 10000; // Workers 免费版 CPU 限制约 10ms,迭代数过高会超时(1102/500)。付费版可调到 100000
-const TZ_OFFSET_MS = 8 * 3600 * 1000; // 统计按北京时间分天
+const PBKDF2_ITER = 10000;
+const TZ_OFFSET_MS = 8 * 3600 * 1000;
 
 const DEFAULT_CONFIG = { favicon: '', githubAuth: true, features: { agent: true, device: true } };
 const DEFAULT_SETTINGS = { siteName: 'AI 控制台', footer: '', sessionHours: 12, monitorInterval: 60 };
@@ -14,7 +14,6 @@ const now = () => Date.now();
 const uid = () => crypto.randomUUID().replace(/-/g, '');
 const hasDB = (env) => !!(env && env.DB && typeof env.DB.prepare === 'function');
 
-/* ---------- 密码 / token ---------- */
 const toHex = (buf) => Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
 
 async function hashPass(pass, salt) {
@@ -71,7 +70,6 @@ async function verifyToken(env, token) {
 const getBearer = (req) => (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
 const clientIp = (req) => (req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For') || '').split(',')[0].trim();
 
-/* ---------- 建表(每个 isolate 只执行一次) ---------- */
 const INIT_SQL = [
   'CREATE TABLE IF NOT EXISTS admins (id TEXT PRIMARY KEY, username TEXT UNIQUE, salt TEXT, pass_hash TEXT, role TEXT, disabled INTEGER DEFAULT 0, created_at INTEGER)',
   'CREATE TABLE IF NOT EXISTS attempts (id TEXT PRIMARY KEY, username TEXT, ok INTEGER, ip TEXT, created_at INTEGER)',
@@ -80,7 +78,9 @@ const INIT_SQL = [
   'CREATE TABLE IF NOT EXISTS nodes (id TEXT PRIMARY KEY, name TEXT, host TEXT, type TEXT, status TEXT, remark TEXT, last_seen INTEGER, created_at INTEGER)',
   'CREATE TABLE IF NOT EXISTS alerts (id TEXT PRIMARY KEY, level TEXT, title TEXT, content TEXT, status TEXT, created_at INTEGER)',
   'CREATE INDEX IF NOT EXISTS idx_attempts_time ON attempts (created_at)',
-  'CREATE INDEX IF NOT EXISTS idx_audit_time ON audit (created_at)'
+  'CREATE INDEX IF NOT EXISTS idx_audit_time ON audit (created_at)',
+  'CREATE TABLE IF NOT EXISTS login_logs (id TEXT PRIMARY KEY, kind TEXT, method TEXT, account TEXT, phone TEXT, ok INTEGER, reason TEXT, ip TEXT, ua TEXT, created_at INTEGER)',
+  'CREATE INDEX IF NOT EXISTS idx_login_logs_time ON login_logs (created_at)'
 ];
 let dbReady = false;
 async function initDB(env) {
@@ -89,15 +89,19 @@ async function initDB(env) {
   dbReady = true;
 }
 
-/* ---------- 通用数据操作 ---------- */
 async function updateRow(env, table, id, fields) {
   const keys = Object.keys(fields);
   if (!keys.length) return;
   const sql = 'UPDATE ' + table + ' SET ' + keys.map((k) => k + '=?').join(',') + ' WHERE id=?';
-  await env.DB.prepare(sql).bind(...keys.map((k) => fields[k]), id).run(); // 注意:是 bind(...vals),不是 bind.apply(null, vals)
+  await env.DB.prepare(sql).bind(...keys.map((k) => fields[k]), id).run();
 }
 const findAdmin = (env, u) => env.DB.prepare('SELECT * FROM admins WHERE username=?').bind(u).first();
 const getAdminById = (env, id) => env.DB.prepare('SELECT * FROM admins WHERE id=?').bind(id).first();
+async function writeLoginLog(env, rec) {
+  await env.DB.prepare('INSERT INTO login_logs (id,kind,method,account,phone,ok,reason,ip,ua,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .bind(uid(), rec.kind, rec.method, rec.account || '', rec.phone || '', rec.ok ? 1 : 0,
+      String(rec.reason || '').slice(0, 200), rec.ip || '', String(rec.ua || '').slice(0, 200), now()).run();
+}
 async function audit(env, admin, action, detail) {
   await env.DB.prepare('INSERT INTO audit (id,admin,action,detail,created_at) VALUES (?,?,?,?,?)')
     .bind(uid(), admin, action, String(detail || '').slice(0, 500), now()).run();
@@ -156,7 +160,7 @@ async function computeMetrics(env) {
   };
 }
 
-const canManage = (me) => me.role === 'owner'; // 写操作只有所有者可做(与前端按钮显示一致)
+const canManage = (me) => me.role === 'owner';
 const LEVELS = ['info', 'warning', 'critical'];
 const USER_RE = /^[\w.\-@\u4e00-\u9fa5]{2,32}$/;
 
@@ -174,7 +178,6 @@ async function handle(context) {
   }
   await initDB(env);
 
-  /* ----- 公开接口 ----- */
   if (p === 'status' && method === 'GET') {
     const r = await env.DB.prepare('SELECT id FROM admins LIMIT 1').first();
     return json({ success: true, initialized: !!r, db: 'd1', needSetupToken: !!env.SETUP_TOKEN });
@@ -205,7 +208,6 @@ async function handle(context) {
     const username = String(body.username || body.user || '').trim().slice(0, 64);
     const pass = String(body.password || '');
     const ip = clientIp(request);
-    // 简单防爆破:10 分钟内同账号失败 ≥5 次 或 同 IP 失败 ≥10 次
     const since = now() - 600000;
     const byUser = await env.DB.prepare('SELECT COUNT(*) c FROM attempts WHERE ok=0 AND username=? AND created_at>?').bind(username, since).first();
     const byIp = ip ? await env.DB.prepare('SELECT COUNT(*) c FROM attempts WHERE ok=0 AND ip=? AND created_at>?').bind(ip, since).first() : { c: 0 };
@@ -216,13 +218,16 @@ async function handle(context) {
     if (a && !a.disabled && a.pass_hash && (await hashPass(pass, a.salt || '')) === a.pass_hash) okUser = a;
     await env.DB.prepare('INSERT INTO attempts (id,username,ok,ip,created_at) VALUES (?,?,?,?,?)')
       .bind(uid(), username, okUser ? 1 : 0, ip, now()).run();
+    try {
+      await writeLoginLog(env, { kind: 'admin', method: 'password', account: username, phone: '', ok: !!okUser,
+        reason: okUser ? '登录成功' : '账号或密码错误', ip: ip, ua: request.headers.get('User-Agent') || '' });
+    } catch (e) {}
     if (!okUser) return json({ success: false, message: '账号或密码错误' }, 401);
     await audit(env, okUser.username, 'login', '登录成功');
     const st = await readSettings(env);
     return json({ success: true, token: await makeToken(env, okUser, st.sessionHours), user: { id: okUser.id, username: okUser.username, role: okUser.role } });
   }
 
-  /* ----- 以下需要登录 ----- */
   const sess = await verifyToken(env, getBearer(request));
   if (!sess) return json({ success: false, message: '登录已过期,请重新登录' }, 401);
   const me = await getAdminById(env, sess.id);
@@ -234,7 +239,6 @@ async function handle(context) {
   if (p === 'check' && method === 'GET') return json({ success: true, valid: true, role: me.role });
   if (p === 'index') return json({ success: true, name: 'admin api', db: 'd1' });
 
-  // 改自己的密码(所有角色)
   if (p === 'password' && method === 'POST') {
     const body = await readBody(request);
     const pass = String(body.password || '');
@@ -245,9 +249,12 @@ async function handle(context) {
     return json({ success: true });
   }
 
-  // 日志(所有角色可看,只增不删:没有任何删除/修改接口)
   if (p === 'attempts' && method === 'GET') {
     const r = await env.DB.prepare('SELECT * FROM attempts ORDER BY created_at DESC LIMIT 500').all();
+    return json({ success: true, list: r.results || [] });
+  }
+  if (p === 'login-logs' && method === 'GET') {
+    const r = await env.DB.prepare('SELECT * FROM login_logs ORDER BY created_at DESC LIMIT 500').all();
     return json({ success: true, list: r.results || [] });
   }
   if (p === 'audit' && method === 'GET') {
@@ -256,7 +263,6 @@ async function handle(context) {
   }
   if (p === 'metrics' && method === 'GET') return json({ success: true, metrics: await computeMetrics(env) });
 
-  // 站点配置 / 系统设置
   if (p === 'config' && method === 'POST') {
     if (!canManage(me)) return deny();
     const body = await readBody(request);
@@ -286,7 +292,6 @@ async function handle(context) {
     return json({ success: true, settings: clean, persisted: true });
   }
 
-  // 子账号
   if (p === 'admins' && method === 'GET') {
     if (!canManage(me)) return deny();
     const r = await env.DB.prepare('SELECT id,username,role,disabled,created_at FROM admins ORDER BY created_at').all();
@@ -334,7 +339,6 @@ async function handle(context) {
     return json({ success: true });
   }
 
-  // 节点
   if (p === 'nodes' && method === 'GET') {
     const r = await env.DB.prepare('SELECT * FROM nodes ORDER BY created_at DESC').all();
     return json({ success: true, list: r.results || [] });
@@ -373,7 +377,6 @@ async function handle(context) {
     return json({ success: true });
   }
 
-  // 告警
   if (p === 'alerts' && method === 'GET') {
     const r = await env.DB.prepare('SELECT * FROM alerts ORDER BY created_at DESC').all();
     return json({ success: true, list: r.results || [] });
