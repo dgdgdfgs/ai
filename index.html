@@ -620,7 +620,7 @@ function showAdminSetup(needToken){
     + '<div class="field"><label>账号</label><input id="sUser" autocomplete="username" placeholder="2-32 位" /></div>'
     + '<div class="field"><label>密码</label><input id="sPass" type="password" autocomplete="new-password" placeholder="至少 8 位" /></div>'
     + '<div class="field"><label>确认密码</label><input id="sPass2" type="password" autocomplete="new-password" /></div>'
-    + (needToken ? '<div class="field"><label>初始化口令</label><input id="sToken" placeholder="部署时设置的 SETUP_TOKEN" /></div>' : '')
+    + (needToken ? '<div class="field"><label>初始化口令</label><input id="sToken" placeholder="请输入初始化口令" /></div>' : '')
     + '<div id="aMsg" class="msg"></div>',
     '创建账号', adminSetup);
 }
@@ -828,15 +828,15 @@ function adminDelAlert(id){
 
 function adminLogs(){
   return Promise.all([adminApi('login-logs'), adminApi('audit')]).then(function(r){
-    var h = '<div class="section-card"><div class="section-title"><span>登录记录（管理员 + 普通用户，最近 500 条）</span></div>';
+    var h = '<div class="section-card"><div class="section-title"><span>登录记录</span></div>';
     (r[0].list || []).forEach(function(x){
       var kind = x.kind === 'admin' ? '管理员' : '普通用户';
       var how = x.method === 'sms' ? '短信登录' : '密码登录';
       h += adminRowHtml('<div style="font-weight:600">' + esc(kind) + ' · ' + esc(x.account || '-') + ' <span class="item-sub">' + (x.ok ? '成功' : '失败') + '</span></div>'
         + '<div class="item-sub">' + how + (x.phone ? ' · 手机号 ' + esc(x.phone) : '') + ' · IP ' + esc(x.ip || '-') + '</div>'
-        + '<div class="item-sub">' + adminFmtTime(x.created_at) + (x.ok ? '' : ' · ' + esc(x.reason || '')) + '</div>', '');
+        + '<div class="item-sub">' + adminFmtTime(x.created_at) + '</div>', '');
     });
-    h += '</div><div class="section-card"><div class="section-title"><span>操作日志（最近 100 条）</span></div>';
+    h += '</div><div class="section-card"><div class="section-title"><span>操作日志</span></div>';
     (r[1].list || []).slice(0, 100).forEach(function(x){
       h += adminRowHtml('<div style="font-weight:600">' + esc(x.detail || x.action) + '</div>'
         + '<div class="item-sub">' + esc(x.admin || '-') + ' · ' + adminFmtTime(x.created_at) + '</div>', '');
