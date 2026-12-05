@@ -304,8 +304,6 @@ button.icon { padding: 8px; min-width: 36px; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .copy-btn { font-size: 11px; padding: 2px 8px; opacity: 0.7; }
 .copy-btn:hover { opacity: 1; }
-
-/* Quiet navigation: labels with a slim moving underline */
 #mainTabs {
   position:sticky; top:57px; z-index:17;
   display:flex; margin:0 0 14px; padding:0;
@@ -374,8 +372,6 @@ button.icon { padding: 8px; min-width: 36px; }
 }
 @media (min-width:600px) { .app { max-width:760px; padding-bottom:32px; } #mainTabs { max-width:760px; } }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
-
-/* 横向滑动切换：两个面板并排放在一个横向轨道里，轨道跟随手指移动 */
 .panel-view { overflow: hidden; touch-action: pan-y; width: 100%; }
 .panel-track {
   display: flex; width: 200%;
@@ -597,7 +593,6 @@ function applySettings(s){
   }
 }
 
-// 管理员窗口的地址，填入后点击"管理员入口"会在新窗口打开，例如 'https://xxx/admin'
 var ADMIN_TOKEN_KEY = 'ai_admin_token';
 function adminToken(){ return localStorage.getItem(ADMIN_TOKEN_KEY) || ''; }
 function adminApi(path, method, body){
@@ -698,7 +693,6 @@ function switchAdminTab(t){
   map[t]().catch(function(e){ adminBodyHtml('<div class="empty">' + esc(e.message) + '</div>'); });
 }
 
-/* 概览 */
 function adminOverview(){
   return adminApi('metrics').then(function(res){
     var m = res.metrics || {};
@@ -714,7 +708,6 @@ function adminOverview(){
   });
 }
 
-/* 子账号 */
 function adminAdmins(){
   return adminApi('admins').catch(function(){ return null; }).then(function(res){
     var h = '<div class="section-card"><div class="section-title"><span>子账号</span>'
@@ -757,7 +750,6 @@ function adminCreateAdmin(){
     .catch(function(e){ $('aMsg').textContent = e.message; $('modalOk').disabled = false; });
 }
 
-/* 节点 */
 function adminNodes(){
   return adminApi('nodes').then(function(res){
     var h = '<div class="section-card"><div class="section-title"><span>节点</span>'
@@ -796,7 +788,6 @@ function adminDelNode(id){
   adminApi('nodes/' + id, 'DELETE').then(function(){ toast('已删除'); switchAdminTab('nodes'); }).catch(function(e){ toast(e.message, 'err'); });
 }
 
-/* 告警 */
 function adminAlerts(){
   return adminApi('alerts').then(function(res){
     var h = '<div class="section-card"><div class="section-title"><span>告警</span>'
@@ -835,13 +826,15 @@ function adminDelAlert(id){
   adminApi('alerts/' + id, 'DELETE').then(function(){ toast('已删除'); switchAdminTab('alerts'); }).catch(function(e){ toast(e.message, 'err'); });
 }
 
-/* 日志 */
 function adminLogs(){
-  return Promise.all([adminApi('attempts'), adminApi('audit')]).then(function(r){
-    var h = '<div class="section-card"><div class="section-title"><span>登录记录（最近 100 条）</span></div>';
-    (r[0].list || []).slice(0, 100).forEach(function(x){
-      h += adminRowHtml('<div style="font-weight:600">' + esc(x.username || '-') + ' <span class="item-sub">' + (x.ok ? '成功' : '失败') + '</span></div>'
-        + '<div class="item-sub">' + esc(x.ip || '-') + ' · ' + adminFmtTime(x.created_at) + '</div>', '');
+  return Promise.all([adminApi('login-logs'), adminApi('audit')]).then(function(r){
+    var h = '<div class="section-card"><div class="section-title"><span>登录记录（管理员 + 普通用户，最近 500 条）</span></div>';
+    (r[0].list || []).forEach(function(x){
+      var kind = x.kind === 'admin' ? '管理员' : '普通用户';
+      var how = x.method === 'sms' ? '短信登录' : '密码登录';
+      h += adminRowHtml('<div style="font-weight:600">' + esc(kind) + ' · ' + esc(x.account || '-') + ' <span class="item-sub">' + (x.ok ? '成功' : '失败') + '</span></div>'
+        + '<div class="item-sub">' + how + (x.phone ? ' · 手机号 ' + esc(x.phone) : '') + ' · IP ' + esc(x.ip || '-') + '</div>'
+        + '<div class="item-sub">' + adminFmtTime(x.created_at) + (x.ok ? '' : ' · ' + esc(x.reason || '')) + '</div>', '');
     });
     h += '</div><div class="section-card"><div class="section-title"><span>操作日志（最近 100 条）</span></div>';
     (r[1].list || []).slice(0, 100).forEach(function(x){
@@ -852,7 +845,6 @@ function adminLogs(){
   });
 }
 
-/* 设置 */
 function adminSettings(){
   return Promise.all([adminApi('settings'), adminApi('config')]).then(function(r){
     var s = r[0].settings || {}, c = r[1].config || {};
@@ -1023,7 +1015,6 @@ function showApp(){
   loadAgents();
 }
 
-/* ---------- 主面板切换：点击标签 或 横向滑动 ---------- */
 var panelIndex = 0;
 var panelView = $('panelView'), panelTrack = $('panelTrack');
 
@@ -1066,7 +1057,6 @@ function switchPanel(name){
       if(dir === 'x') panelTrack.style.transition = 'none';
     }
     if(dir !== 'x') return;
-    // 到边缘时加阻尼：第一页不能再往右拖，第二页不能再往左拖
     if((panelIndex === 0 && x > 0) || (panelIndex === 1 && x < 0)) x *= 0.3;
     dx = x;
     var w = panelView.clientWidth || 1;
