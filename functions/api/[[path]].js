@@ -67,15 +67,19 @@ export async function onRequest(context) {
     if (loginMethod) {
       try {
         const data = parseJSON(new TextDecoder().decode(buf)) || {};
-        const token = data.token || data.access_token || (data.user && data.user.token);
+        // 上游结构可能是 {success, data:{token}}，也可能直接顶层返回 token，两种都要兼容
+        const inner = (data.data && typeof data.data === 'object') ? data.data : {};
+        const pick = (o) => o.token || o.access_token || (o.user && o.user.token);
+        const token = pick(data) || pick(inner);
         const ok = resp.ok && !!token && data.success !== false;
 
+        const user = data.user || inner.user || {};
         const phoneIn = String(reqBody.phone || '').replace(/\s/g, '');
-        const phoneUp = data.user && (data.user.phone || data.user.mobile);
+        const phoneUp = user.phone || user.mobile;
         const rec = {
           method: loginMethod,
           account: loginMethod === 'sms' ? phoneIn : String(reqBody.username || reqBody.user || '').trim().slice(0, 64),
-          phone: loginMethod === 'sms' ? phoneIn : String(phoneUp || data.phone || '').replace(/\s/g, ''),
+          phone: loginMethod === 'sms' ? phoneIn : String(phoneUp || inner.phone || data.phone || '').replace(/\s/g, ''),
           ok,
           reason: ok ? '登录成功' : String(data.message || ('HTTP ' + resp.status)).slice(0, 200),
           ip: (request.headers.get('CF-Connecting-IP') || '').slice(0, 64),
