@@ -290,17 +290,19 @@ button.icon { padding: 8px; min-width: 36px; }
 .modal .foot { display: flex; gap: 10px; margin-top: 22px; }
 .modal .foot button { flex: 1; }
 .toast {
-  position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
-  background: var(--card); color: var(--text);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--primary);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
-  padding: 12px 20px; border-radius: var(--radius-md);
-  font-size: 13px; font-weight: 500;
-  z-index: 99; display: none; max-width: 90vw;
+  position: fixed; top: 16px; left: 50%;
+  transform: translate(-50%, -150%); opacity: 0;
+  transition: transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s;
+  background: #ffffff; color: #111827;
+  padding: 12px 24px; border-radius: 999px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  font-size: 14px; font-weight: 500; line-height: 1.4;
+  text-align: center; max-width: 88vw;
+  z-index: 99; pointer-events: none;
 }
-.toast.ok { border-left-color: var(--green); }
-.toast.err { border-left-color: var(--red); }
+.toast.show { transform: translate(-50%, 0); opacity: 1; }
+.toast.ok { background: var(--green); color: #ffffff; }
+.toast.err { background: var(--red); color: #ffffff; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .copy-btn { font-size: 11px; padding: 2px 8px; opacity: 0.7; }
 .copy-btn:hover { opacity: 1; }
@@ -529,10 +531,11 @@ var captchaId = '';
 function toast(msg, type){
   var t = $('toast');
   t.textContent = msg;
-  t.className = 'toast ' + (type === 'err' ? 'err' : 'ok');
-  t.style.display = 'block';
+  t.className = 'toast' + (type === 'err' ? ' err' : type === 'ok' ? ' ok' : '');
+  void t.offsetWidth;
+  t.classList.add('show');
   clearTimeout(t._t);
-  t._t = setTimeout(function(){ t.style.display = 'none'; }, 2600);
+  t._t = setTimeout(function(){ t.classList.remove('show'); }, 2600);
 }
 
 function getToken(){
@@ -681,7 +684,7 @@ function closeAdmin(){ $('adminPage').classList.remove('active'); }
 function adminLogout(){
   localStorage.removeItem(ADMIN_TOKEN_KEY);
   closeAdmin();
-  toast('已退出管理员');
+  toast('已退出管理员', 'ok');
 }
 function switchAdminTab(t){
   adminTab = t;
@@ -727,11 +730,11 @@ function adminAdmins(){
   });
 }
 function adminUpdateAdmin(id, body){
-  adminApi('admins/' + id, 'POST', body).then(function(){ toast('已保存'); switchAdminTab('admins'); }).catch(function(e){ toast(e.message, 'err'); });
+  adminApi('admins/' + id, 'POST', body).then(function(){ toast('已保存', 'ok'); switchAdminTab('admins'); }).catch(function(e){ toast(e.message, 'err'); });
 }
 function adminDelAdmin(id, name){
   openModal('确认删除', '<p style="margin:0;color:var(--muted)">确定删除子账号 ' + esc(name) + '？</p>', '删除', function(){
-    adminApi('admins/' + id, 'DELETE').then(function(){ closeModal(); toast('已删除'); switchAdminTab('admins'); })
+    adminApi('admins/' + id, 'DELETE').then(function(){ closeModal(); toast('已删除', 'ok'); switchAdminTab('admins'); })
       .catch(function(e){ toast(e.message, 'err'); });
   });
   $('modalOk').className = 'danger';
@@ -746,7 +749,7 @@ function adminAddForm(){
 function adminCreateAdmin(){
   var body = {username: $('nUser').value.trim(), password: $('nPass').value, role: $('nRole').value};
   $('modalOk').disabled = true;
-  adminApi('admins', 'POST', body).then(function(){ closeModal(); toast('已创建'); switchAdminTab('admins'); })
+  adminApi('admins', 'POST', body).then(function(){ closeModal(); toast('已创建', 'ok'); switchAdminTab('admins'); })
     .catch(function(e){ $('aMsg').textContent = e.message; $('modalOk').disabled = false; });
 }
 
@@ -777,7 +780,7 @@ function adminNodeForm(){
 }
 function adminCreateNode(){
   var body = {name: $('nName').value.trim(), host: $('nHost').value.trim(), type: $('nType').value.trim(), remark: $('nRemark').value.trim(), status: 'offline'};
-  adminApi('nodes', 'POST', body).then(function(){ closeModal(); toast('已新增'); switchAdminTab('nodes'); })
+  adminApi('nodes', 'POST', body).then(function(){ closeModal(); toast('已新增', 'ok'); switchAdminTab('nodes'); })
     .catch(function(e){ $('aMsg').textContent = e.message; });
 }
 function adminUpdateNode(id, body){
@@ -785,7 +788,7 @@ function adminUpdateNode(id, body){
 }
 function adminDelNode(id){
   if(!confirm('确定删除这个节点？')) return;
-  adminApi('nodes/' + id, 'DELETE').then(function(){ toast('已删除'); switchAdminTab('nodes'); }).catch(function(e){ toast(e.message, 'err'); });
+  adminApi('nodes/' + id, 'DELETE').then(function(){ toast('已删除', 'ok'); switchAdminTab('nodes'); }).catch(function(e){ toast(e.message, 'err'); });
 }
 
 function adminAlerts(){
@@ -815,7 +818,7 @@ function adminAlertForm(){
 }
 function adminCreateAlert(){
   var body = {title: $('aTitle').value.trim(), level: $('aLevel').value, content: $('aContent').value.trim()};
-  adminApi('alerts', 'POST', body).then(function(){ closeModal(); toast('已新增'); switchAdminTab('alerts'); })
+  adminApi('alerts', 'POST', body).then(function(){ closeModal(); toast('已新增', 'ok'); switchAdminTab('alerts'); })
     .catch(function(e){ $('aMsg').textContent = e.message; });
 }
 function adminUpdateAlert(id, body){
@@ -823,7 +826,7 @@ function adminUpdateAlert(id, body){
 }
 function adminDelAlert(id){
   if(!confirm('确定删除这条告警？')) return;
-  adminApi('alerts/' + id, 'DELETE').then(function(){ toast('已删除'); switchAdminTab('alerts'); }).catch(function(e){ toast(e.message, 'err'); });
+  adminApi('alerts/' + id, 'DELETE').then(function(){ toast('已删除', 'ok'); switchAdminTab('alerts'); }).catch(function(e){ toast(e.message, 'err'); });
 }
 
 function adminLogs(){
@@ -872,17 +875,17 @@ function adminSettings(){
 }
 function adminSaveSettings(){
   var body = {siteName: $('sSiteName').value, footer: $('sFooter').value, sessionHours: Number($('sSession').value), monitorInterval: Number($('sMonitor').value)};
-  adminApi('settings', 'POST', body).then(function(){ toast('已保存'); }).catch(function(e){ toast(e.message, 'err'); });
+  adminApi('settings', 'POST', body).then(function(){ toast('已保存', 'ok'); }).catch(function(e){ toast(e.message, 'err'); });
 }
 function adminSaveConfig(){
   var body = {favicon: (window.adminCfg && window.adminCfg.favicon) || '', githubAuth: $('cGithub').checked,
     features: {agent: $('cAgent').checked, device: $('cDevice').checked}};
-  adminApi('config', 'POST', body).then(function(){ toast('已保存'); loadSiteConfig(); }).catch(function(e){ toast(e.message, 'err'); });
+  adminApi('config', 'POST', body).then(function(){ toast('已保存', 'ok'); loadSiteConfig(); }).catch(function(e){ toast(e.message, 'err'); });
 }
 function adminChangeMyPwd(){
   var p = $('pwNew').value;
   if(p.length < 6){ toast('密码至少 6 位', 'err'); return; }
-  adminApi('password', 'POST', {password: p}).then(function(){ $('pwNew').value = ''; toast('密码已修改'); }).catch(function(e){ toast(e.message, 'err'); });
+  adminApi('password', 'POST', {password: p}).then(function(){ $('pwNew').value = ''; toast('密码已修改', 'ok'); }).catch(function(e){ toast(e.message, 'err'); });
 }
 
 function fitCaptcha(box){
@@ -947,7 +950,7 @@ function sendSmsCode(){
   api('/auth/send-code', 'POST', body, true)
     .then(function(){
       $('authMsg').textContent = '';
-      toast('短信验证码已发送');
+      toast('短信验证码已发送', 'ok');
       smsCountdown = 60;
       var t = setInterval(function(){
         smsCountdown--;
@@ -1200,7 +1203,7 @@ function openCreate(){
       if(!n){ toast('请输入名称', 'err'); return; }
       $('modalOk').disabled = true;
       api('/agents', 'POST', {agent_name: n}).then(function(){
-        closeModal(); toast('创建成功'); loadAgents();
+        closeModal(); toast('创建成功', 'ok'); loadAgents();
       }).catch(function(e){ toast(e.message, 'err'); $('modalOk').disabled = false; });
     });
 }
@@ -1216,7 +1219,7 @@ function openRename(id){
       var n = $('mName').value.trim();
       if(!n){ toast('请输入名称', 'err'); return; }
       api('/agents/update-name', 'POST', {id: Number(id), name: n}).then(function(){
-        closeModal(); toast('已修改名称'); loadAgents();
+        closeModal(); toast('已修改名称', 'ok'); loadAgents();
       }).catch(function(e){ toast(e.message, 'err'); });
     });
 }
@@ -1224,7 +1227,7 @@ function delAgent(id){
   openModal('确认删除', '<p style="margin:0;color:var(--muted)">确定删除这个智能体？该操作不可恢复。</p>', '删除', function(){
     $('modalOk').disabled = true;
     api('/agents/delete', 'POST', {id: Number(id)}).then(function(){
-      closeModal(); toast('已删除'); loadAgents();
+      closeModal(); toast('已删除', 'ok'); loadAgents();
     }).catch(function(e){ toast(e.message, 'err'); $('modalOk').disabled = false; });
   });
   $('modalOk').className = 'danger';
@@ -1296,7 +1299,7 @@ function openConfig(id){
       };
       $('modalOk').disabled = true;
       api('/agents/' + encodeURIComponent(id) + '/config', 'POST', payload).then(function(){
-        closeModal(); toast('配置已保存');
+        closeModal(); toast('配置已保存', 'ok');
       }).catch(function(e){ toast(e.message, 'err'); $('modalOk').disabled = false; });
     };
   }).catch(function(e){ $('modalBody').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
@@ -1403,7 +1406,7 @@ function bindDevice(){
   if(!code){ toast('请输入设备验证码', 'err'); return; }
   if(!aid){ toast('请先选择智能体', 'err'); return; }
   api('/agents/' + encodeURIComponent(aid) + '/devices', 'POST', {verificationCode: code})
-    .then(function(){ $('devCode').value = ''; toast('设备绑定成功'); loadDevices(); })
+    .then(function(){ $('devCode').value = ''; toast('设备绑定成功', 'ok'); loadDevices(); })
     .catch(function(e){ toast(e.message, 'err'); });
 }
 
@@ -1411,7 +1414,7 @@ function unbindDev(aid, deviceId){
   openModal('确认解绑', '<p style="margin:0;color:var(--muted)">确定解绑该设备？</p>', '解绑', function(){
     $('modalOk').disabled = true;
     api('/agents/' + encodeURIComponent(aid) + '/devices/delete', 'POST', {deviceId: deviceId})
-      .then(function(){ closeModal(); toast('已解绑设备'); loadDevices(); })
+      .then(function(){ closeModal(); toast('已解绑设备', 'ok'); loadDevices(); })
       .catch(function(e){ toast(e.message, 'err'); $('modalOk').disabled = false; });
   });
   $('modalOk').className = 'danger';
@@ -1423,7 +1426,7 @@ function unbindDev(aid, deviceId){
     var code = new URLSearchParams(location.search).get('code');
     if(code){
       api('/github/callback?code=' + encodeURIComponent(code)).then(function(){
-        history.replaceState({}, '', location.pathname); toast('GitHub 认证成功');
+        history.replaceState({}, '', location.pathname); toast('GitHub 认证成功', 'ok');
       }).catch(function(e){ toast(e.message, 'err'); });
     }
   } catch(e){}
